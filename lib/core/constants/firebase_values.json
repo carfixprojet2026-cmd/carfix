@@ -10,6 +10,8 @@
     "categories",
     "oil_brands",
     "oil_formulas",
+    "parts_shops",
+    "shop_inventory",
     "app_config",
     "audit_logs"
   ],

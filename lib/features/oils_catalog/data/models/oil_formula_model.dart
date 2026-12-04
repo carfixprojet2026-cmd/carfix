@@ -8,6 +8,7 @@ class OilFormulaModel {
   final String oemSpecs;
   final String categoryTag;
   final int activeGaragesCount;
+  final String? imageUrl;
   final DateTime? createdAt;
 
   const OilFormulaModel({
@@ -20,6 +21,7 @@ class OilFormulaModel {
     required this.oemSpecs,
     required this.categoryTag,
     this.activeGaragesCount = 0,
+    this.imageUrl,
     this.createdAt,
   });
 
@@ -34,6 +36,7 @@ class OilFormulaModel {
       'oem_specs': oemSpecs,
       'category_tag': categoryTag,
       'active_garages_count': activeGaragesCount,
+      'image_url': imageUrl,
       'created_at': createdAt?.toIso8601String() ?? DateTime.now().toIso8601String(),
     };
   }
@@ -49,6 +52,7 @@ class OilFormulaModel {
       oemSpecs: map['oem_specs'] as String? ?? '',
       categoryTag: map['category_tag'] as String? ?? 'Standard',
       activeGaragesCount: (map['active_garages_count'] as num?)?.toInt() ?? 0,
+      imageUrl: map['image_url'] as String?,
       createdAt: map['created_at'] != null
           ? DateTime.tryParse(map['created_at'] as String)
           : null,
@@ -65,6 +69,7 @@ class OilFormulaModel {
     String? oemSpecs,
     String? categoryTag,
     int? activeGaragesCount,
+    String? imageUrl,
     DateTime? createdAt,
   }) {
     return OilFormulaModel(
@@ -77,6 +82,7 @@ class OilFormulaModel {
       oemSpecs: oemSpecs ?? this.oemSpecs,
       categoryTag: categoryTag ?? this.categoryTag,
       activeGaragesCount: activeGaragesCount ?? this.activeGaragesCount,
+      imageUrl: imageUrl ?? this.imageUrl,
       createdAt: createdAt ?? this.createdAt,
     );
   }

@@ -382,64 +382,109 @@ class _BrandAccordionCardState extends State<BrandAccordionCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Viscosity Badge
+              // Oil Product Thumbnail
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: AppColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  formula.viscosity,
-                  style: const TextStyle(
-                    color: AppColors.primaryOrange,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.borderSlate.withValues(alpha: 0.5),
                   ),
                 ),
+                clipBehavior: Clip.antiAlias,
+                child: formula.imageUrl != null
+                    ? Image.network(
+                        formula.imageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Center(
+                          child: Icon(Icons.oil_barrel,
+                              color: AppColors.primaryOrange, size: 20),
+                        ),
+                      )
+                    : const Center(
+                        child: Icon(Icons.oil_barrel,
+                            color: AppColors.primaryOrange, size: 20),
+                      ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
 
-              // Title
+              // Title, Viscosity & Specs
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      formula.title,
-                      style: const TextStyle(
-                        color: AppColors.onSurface,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            formula.title,
+                            style: const TextStyle(
+                              color: AppColors.onSurface,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            formula.categoryTag,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${formula.composition} • ${formula.oemSpecs}',
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 11.5,
-                      ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            formula.viscosity,
+                            style: const TextStyle(
+                              color: AppColors.primaryOrange,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            formula.oemSpecs.isNotEmpty
+                                ? '${formula.composition} • ${formula.oemSpecs}'
+                                : formula.composition,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11.5,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ),
-
-              // Category Tag
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  formula.categoryTag,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
                 ),
               ),
             ],

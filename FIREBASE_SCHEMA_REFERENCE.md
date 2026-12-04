@@ -212,6 +212,56 @@ Specific oil formulations and viscosity grades linked to a brand.
   "oem_specs": "MB 229.5, Porsche A40, VW 502 00",
   "category_tag": "Euro Spec", // "Euro Spec" | "Clean Diesel" | "Standard" | "Ultra-Low Vis" | "Motorsport"
   "active_garages_count": 32,
+  "image_url": "https://res.cloudinary.com/qlguj1ds/image/upload/...",
+  "created_at": "TIMESTAMP"
+}
+```
+
+---
+
+### H. Collection: `parts_shops`
+Storefront profile, operating capacity, and live receiving status for **Spare Parts Dealers**.
+```json
+{
+  "id": "motorwerks_default",
+  "owner_id": "DEALER_USER_UID",
+  "shop_name": "MotorWerks Performance Parts",
+  "phone": "+1 (213) 555-8831",
+  "address": "1420 Olympic Blvd, Los Angeles, CA 90015",
+  "operating_hours": "Mon - Sat: 8:00 AM - 7:00 PM",
+  "hold_shelf_bays": 8,
+  "is_online": true,
+  "is_verified": true,
+  "partner_tier": "PARTNER PRO",
+  "account_email": "contact@motorwerks.example.com",
+  "logo_url": "https://res.cloudinary.com/qlguj1ds/image/upload/...",
+  "pending_requests_count": 3,
+  "updated_at": "TIMESTAMP",
+  "created_at": "TIMESTAMP"
+}
+```
+
+---
+
+### I. Collection: `shop_inventory`
+Parts actively sold and priced by a **Spare Parts Dealer**, linked strictly to existing master items from `spare_parts`.
+```json
+{
+  "id": "AUTO_GENERATED_DOC_ID",
+  "shop_id": "motorwerks_default",
+  "master_part_id": "SPARE_PART_DOC_ID",
+  "part_name": "Brembo Ceramic Front Brake Pads",
+  "part_number": "BRM-CC-911",
+  "category": "Brakes & Braking Systems",
+  "spec_tag": "Standard Spec",
+  "fitment": "Porsche 911 Carrera (992), BMW M3/M4 (G80/G82)",
+  "position": "Front Axle Set",
+  "image_url": "https://res.cloudinary.com/qlguj1ds/image/upload/...",
+  "msrp_price": 260.0,
+  "retail_price": 340.0,
+  "is_in_stock": true,
+  "is_special_order": false,
+  "updated_at": "TIMESTAMP",
   "created_at": "TIMESTAMP"
 }
 ```

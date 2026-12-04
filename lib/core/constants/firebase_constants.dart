@@ -17,6 +17,8 @@ class FirebaseConstants {
   static const String colCategories = 'categories';
   static const String colOilBrands = 'oil_brands';
   static const String colOilFormulas = 'oil_formulas';
+  static const String colPartsShops = 'parts_shops';
+  static const String colShopInventory = 'shop_inventory';
   static const String colAppConfig = 'app_config';
   static const String colAuditLogs = 'audit_logs';
 

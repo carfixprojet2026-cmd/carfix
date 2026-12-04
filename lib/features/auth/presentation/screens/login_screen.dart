@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../dashboard/presentation/screens/dashboard_screen.dart';
+import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/features/dashboard/presentation/screens/dashboard_screen.dart';
+import 'package:carfix/features/parts_shop/data/services/parts_shop_service.dart';
+import 'package:carfix/features/parts_shop/presentation/screens/parts_shop_settings_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -12,6 +14,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _usernameController = TextEditingController(text: 'CARfix');
   final _passwordController = TextEditingController(text: 'CARfix');
+  final PartsShopService _partsShopService = PartsShopService();
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
@@ -23,7 +26,15 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  void _fillCredentials(String user, String pass) {
+    setState(() {
+      _usernameController.text = user;
+      _passwordController.text = pass;
+      _errorMessage = null;
+    });
+  }
+
+  Future<void> _handleLogin() async {
     final username = _usernameController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -32,19 +43,32 @@ class _LoginScreenState extends State<LoginScreen> {
       _errorMessage = null;
     });
 
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
+    await Future.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
 
-      if (username == 'CARfix' && password == 'CARfix') {
+    if (username == 'CARfix' && password == 'CARfix') {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const DashboardScreen()),
+      );
+      return;
+    }
+
+    if (username == 'dealer') {
+      final isValidDealer =
+          await _partsShopService.verifyDealerCredentials(username, password);
+      if (!mounted) return;
+      if (isValidDealer) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const DashboardScreen()),
+          MaterialPageRoute(builder: (_) => const PartsShopSettingsScreen()),
         );
-      } else {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Invalid username or password. Default is CARfix / CARfix.';
-        });
+        return;
       }
+    }
+
+    setState(() {
+      _isLoading = false;
+      _errorMessage =
+          'Invalid credentials. Use CARfix / CARfix (Admin) or dealer / dealer (Parts Shop).';
     });
   }
 
@@ -236,30 +260,91 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      // Hint banner showing CARfix credentials
+                      // Quick-fill Portal Credentials Hint
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: AppColors.primaryOrange.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: AppColors.primaryOrange.withValues(alpha: 0.3),
                           ),
                         ),
-                        child: Row(
-                          children: const [
-                            Icon(Icons.vpn_key_outlined,
-                                color: AppColors.primaryOrange, size: 16),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Default root credentials: CARfix / CARfix',
-                                style: TextStyle(
-                                  color: AppColors.primaryTint,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.vpn_key_outlined,
+                                    color: AppColors.primaryOrange, size: 15),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Quick-Fill Portal Access:',
+                                  style: TextStyle(
+                                    color: AppColors.primaryTint,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () =>
+                                        _fillCredentials('CARfix', 'CARfix'),
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 6, horizontal: 8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceContainerLowest,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                            color: AppColors.borderSlate),
+                                      ),
+                                      child: const Text(
+                                        'Admin: CARfix',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: AppColors.onSurface,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () =>
+                                        _fillCredentials('dealer', 'dealer'),
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 6, horizontal: 8),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.surfaceContainerLowest,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                            color: AppColors.borderSlate),
+                                      ),
+                                      child: const Text(
+                                        'Parts Shop: dealer',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: AppColors.primaryOrange,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -299,7 +384,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 )
                               : const Text(
-                                  'Access Admin Console',
+                                  'Sign In to Portal',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 14,
