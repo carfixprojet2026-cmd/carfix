@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
-import '../../data/client_sample_data.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import 'oil_change_screen.dart';
@@ -27,78 +25,21 @@ class OilChangeGarageSelectionScreen extends StatefulWidget {
 
 class _OilChangeGarageSelectionScreenState
     extends State<OilChangeGarageSelectionScreen> {
-  int _selectedFilterIndex = 0; // 0 = All Garages, 1 = Nearest First, 2 = Top Rated
-  List<ClientGarageShop> _allGarages = List.from(ClientSampleData.oilChangeGarages);
-  List<ClientGarageShop> _garages = List.from(ClientSampleData.oilChangeGarages);
+  int _selectedFilterIndex = 0; // 0 = All Garages, 1 = Best Price, 2 = Top Rated
 
-  @override
-  void initState() {
-    super.initState();
-    _loadFirestoreGarages();
-  }
-
-  Future<void> _loadFirestoreGarages() async {
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection(FirebaseConstants.colGarages)
-          .where(FirebaseConstants.fieldGarageType, whereIn: ['oil_change', 'both'])
-          .limit(20)
-          .get();
-
-      if (!mounted || snap.docs.isEmpty) return;
-
-      final remoteGarages = snap.docs.map((doc) {
-        final data = doc.data();
-        final name = data[FirebaseConstants.fieldGarageName] as String? ??
-            'Certified Oil Center';
-        final address = data[FirebaseConstants.fieldAddress] as String? ??
-            data[FirebaseConstants.fieldCity] as String? ??
-            'Verified Facility';
-        final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ??
-            data['phone'] as String? ??
-            '(310) 555-0100';
-        final priceVal = data[FirebaseConstants.fieldPrice] ?? data['oil_change_price'];
-        final price = priceVal is num ? priceVal.toDouble() : 89.0;
-        final ratingVal = data[FirebaseConstants.fieldRating];
-        final rating = ratingVal is num ? ratingVal.toDouble() : 4.8;
-
-        return ClientGarageShop(
-          id: doc.id,
-          name: name,
-          address: address,
-          phone: phone,
-          price: price,
-          rating: rating,
-          specialty: 'CERTIFIED OIL SPECIALIST',
-        );
-      }).toList();
-
-      if (remoteGarages.isNotEmpty) {
-        setState(() {
-          _allGarages = [...remoteGarages, ...ClientSampleData.oilChangeGarages];
-          _applyFilter(_selectedFilterIndex);
-        });
-      }
-    } catch (_) {
-      // Keep instant sample garages fallback
+  List<ClientGarageShop> _applyFilter(
+      List<ClientGarageShop> source, int index) {
+    final copy = List<ClientGarageShop>.from(source);
+    if (index == 1) {
+      copy.sort((a, b) => a.price.compareTo(b.price));
+    } else if (index == 2) {
+      copy.sort((a, b) => b.rating.compareTo(a.rating));
     }
-  }
-
-  void _applyFilter(int index) {
-    _selectedFilterIndex = index;
-    if (index == 0) {
-      _garages = List.from(_allGarages);
-    } else if (index == 1) {
-      _garages = List.from(_allGarages)..sort((a, b) => a.price.compareTo(b.price));
-    } else {
-      _garages = List.from(_allGarages)..sort((a, b) => b.rating.compareTo(a.rating));
-    }
+    return copy;
   }
 
   void _onFilterChanged(int index) {
-    setState(() {
-      _applyFilter(index);
-    });
+    setState(() => _selectedFilterIndex = index);
   }
 
   void _onBookGarage(ClientGarageShop garage) {
@@ -125,11 +66,27 @@ class _OilChangeGarageSelectionScreenState
         subtitle: '$oilName • ${session.vehicleModel}',
         onBack: widget.onBack ?? () => Navigator.of(context).pop(),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: StreamBuilder<List<ClientGarageShop>>(
+        stream: ClientFirestoreService.instance.streamGarages(
+          garageTypes: const ['oil_change', 'both'],
+          defaultPrice: 89.0,
+          defaultSpecialty: 'CERTIFIED OIL SPECIALIST',
+        ),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            );
+          }
+          final allGarages = snapshot.data ?? const <ClientGarageShop>[];
+          final garages = _applyFilter(allGarages, _selectedFilterIndex);
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // Back to models header bar (matches find_garages_book_appointment)
             InkWell(
               borderRadius: BorderRadius.circular(8),
@@ -216,7 +173,7 @@ class _OilChangeGarageSelectionScreenState
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildFilterChip('All Garages (${_allGarages.length})', 0),
+                  _buildFilterChip('All Garages (${allGarages.length})', 0),
                   const SizedBox(width: 8),
                   _buildFilterChip('Best Price', 1),
                   const SizedBox(width: 8),
@@ -227,13 +184,47 @@ class _OilChangeGarageSelectionScreenState
             const SizedBox(height: 16),
 
             // Garage List
-            ListView.separated(
+            if (garages.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.borderSlate.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Column(
+                  children: const [
+                    Icon(Icons.garage_outlined,
+                        color: AppColors.textMuted, size: 36),
+                    SizedBox(height: 10),
+                    Text(
+                      'No oil change garages registered yet',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Garages added in Firestore will appear here in real time.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: _garages.length,
+              itemCount: garages.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final garage = _garages[index];
+                final garage = garages[index];
 
                 return Container(
                   decoration: BoxDecoration(
@@ -347,7 +338,7 @@ class _OilChangeGarageSelectionScreenState
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
                                   Text(
-                                    '\$${garage.price.toStringAsFixed(2)}',
+                                    '${garage.price.toStringAsFixed(0)} DZD',
                                     style: const TextStyle(
                                       color: AppColors.primaryOrange,
                                       fontSize: 18,
@@ -497,6 +488,8 @@ class _OilChangeGarageSelectionScreenState
             const SizedBox(height: 24),
           ],
         ),
+      );
+        },
       ),
     );
   }

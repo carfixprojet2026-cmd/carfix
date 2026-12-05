@@ -122,7 +122,7 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
                     const SizedBox(height: 6),
                     _diagRow('Appointment', '$_selectedDate at $_selectedTime'),
                     const SizedBox(height: 6),
-                    _diagRow('Inspection Fee', '\$${_garage.price.toStringAsFixed(2)}'),
+                    _diagRow('Inspection Fee', '${_garage.price.toStringAsFixed(0)} DZD'),
                     const SizedBox(height: 6),
                     _diagRow('Telemetry Bay', 'Bay #2 Reserved'),
                     const SizedBox(height: 6),
@@ -510,7 +510,7 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
                             ),
                           ),
                           Text(
-                            '\$${_garage.price.toStringAsFixed(2)}',
+                            '${_garage.price.toStringAsFixed(0)} DZD',
                             style: const TextStyle(
                               color: AppColors.primaryOrange,
                               fontSize: 18,
@@ -828,7 +828,7 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
                 label: Text(
                   _isBooking
                       ? 'LOCKING TELEMETRY...'
-                      : 'Confirm Inspection Booking • \$${_garage.price.toStringAsFixed(2)}',
+                      : 'Confirm Inspection Booking • ${_garage.price.toStringAsFixed(0)} DZD',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,

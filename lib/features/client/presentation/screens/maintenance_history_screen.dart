@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
@@ -24,13 +25,9 @@ class _MaintenanceHistoryScreenState extends State<MaintenanceHistoryScreen> {
     'Parts & Brakes',
   ];
 
-  List<MaintenanceRecordItem> get _filteredRecords {
-    if (_selectedCategory == 'All') {
-      return ClientSampleData.maintenanceHistory;
-    }
-    return ClientSampleData.maintenanceHistory
-        .where((r) => r.category == _selectedCategory)
-        .toList();
+  List<MaintenanceRecordItem> _filterRecords(List<MaintenanceRecordItem> list) {
+    if (_selectedCategory == 'All') return list;
+    return list.where((r) => r.category == _selectedCategory).toList();
   }
 
   void _showReceiptDialog(MaintenanceRecordItem item) {
@@ -61,7 +58,7 @@ class _MaintenanceHistoryScreenState extends State<MaintenanceHistoryScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Total Paid: \$${item.price.toStringAsFixed(2)}',
+              'Total Paid: ${item.price.toStringAsFixed(0)} DZD',
               style: const TextStyle(
                 color: AppColors.primaryOrange,
                 fontSize: 16,
@@ -87,9 +84,7 @@ class _MaintenanceHistoryScreenState extends State<MaintenanceHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final session = UserSession.instance;
-    final records = _filteredRecords;
-    final totalSpend = ClientSampleData.maintenanceHistory
-        .fold<double>(0, (sum, r) => sum + r.price);
+    final isDemo = session.userId == 'client_porsche_demo';
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -98,48 +93,62 @@ class _MaintenanceHistoryScreenState extends State<MaintenanceHistoryScreen> {
         subtitle: session.vehicleModel,
         onBack: () => Navigator.of(context).pop(),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Summary Header Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppColors.borderSlate.withValues(alpha: 0.5),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'VERIFIED SERVICE LOG',
-                          style: TextStyle(
-                            color: AppColors.primaryOrange,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.9,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${ClientSampleData.maintenanceHistory.length} Completed Services',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+      body: StreamBuilder<List<MaintenanceRecordItem>>(
+        stream: ClientFirestoreService.instance
+            .streamMaintenanceHistory(session.userId),
+        builder: (context, snapshot) {
+          final remote = snapshot.data ?? const <MaintenanceRecordItem>[];
+          final allHistory = remote.isNotEmpty
+              ? remote
+              : (isDemo
+                  ? ClientSampleData.maintenanceHistory
+                  : const <MaintenanceRecordItem>[]);
+          final records = _filterRecords(allHistory);
+          final totalSpend = allHistory.fold<double>(
+              0, (sum, r) => sum + r.price);
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Summary Header Card
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.borderSlate.withValues(alpha: 0.5),
                     ),
                   ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'VERIFIED SERVICE LOG',
+                              style: TextStyle(
+                                color: AppColors.primaryOrange,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${allHistory.length} Completed Services',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -153,7 +162,7 @@ class _MaintenanceHistoryScreenState extends State<MaintenanceHistoryScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '\$${totalSpend.toStringAsFixed(2)}',
+                        '${totalSpend.toStringAsFixed(0)} DZD',
                         style: const TextStyle(
                           color: AppColors.primaryTint,
                           fontSize: 17,
@@ -276,7 +285,7 @@ class _MaintenanceHistoryScreenState extends State<MaintenanceHistoryScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '\$${item.price.toStringAsFixed(2)}',
+                            '${item.price.toStringAsFixed(0)} DZD',
                             style: const TextStyle(
                               color: AppColors.onSurface,
                               fontSize: 15,
@@ -337,6 +346,8 @@ class _MaintenanceHistoryScreenState extends State<MaintenanceHistoryScreen> {
             ),
           ],
         ),
+      );
+        },
       ),
     );
   }

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
-import '../../../auth/presentation/screens/login_screen.dart';
-import '../../../dashboard/presentation/screens/dashboard_screen.dart';
 import '../../data/booking_availability_service.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/safe_avatar.dart';
 import 'active_bookings_screen.dart';
+import 'client_profile_screen.dart';
 import 'maintenance_history_screen.dart';
 
 class GarageScreen extends StatelessWidget {
@@ -235,11 +234,16 @@ class GarageScreen extends StatelessWidget {
             },
           ),
 
-          // Profile Avatar
+          // Profile Avatar (opens full Profile Page)
           SafeAvatar(
             size: 32,
             initials: session.initials,
-            onTap: () => _showProfileSheet(context, session),
+            imageUrl: session.avatarUrl,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ClientProfileScreen()),
+              );
+            },
           ),
         ],
       ),
@@ -450,13 +454,21 @@ class GarageScreen extends StatelessWidget {
   }
 
   // ---------------------------------------------------------------------------
-  // ACTIVE BOOKING SECTION (Shows 2 closest bookings + View All)
+  // ACTIVE BOOKING SECTION (Real-time Firestore stream, 2 closest + View All)
   // ---------------------------------------------------------------------------
   Widget _buildActiveBookingSection(BuildContext context) {
-    return ValueListenableBuilder<List<AppointmentBooking>>(
-      valueListenable:
-          BookingAvailabilityService.instance.activeBookingsNotifier,
-      builder: (context, allBookings, _) {
+    final session = UserSession.instance;
+    final isDemo = session.userId == 'client_porsche_demo';
+
+    return StreamBuilder<List<AppointmentBooking>>(
+      stream: ClientFirestoreService.instance.streamActiveBookings(session.userId),
+      builder: (context, snapshot) {
+        final remoteBookings = snapshot.data ?? const <AppointmentBooking>[];
+        final allBookings = remoteBookings.isNotEmpty
+            ? remoteBookings
+            : (isDemo
+                ? BookingAvailabilityService.instance.activeBookingsNotifier.value
+                : const <AppointmentBooking>[]);
         final closestTwo = allBookings.take(2).toList();
 
         return Column(
@@ -809,91 +821,125 @@ class GarageScreen extends StatelessWidget {
   }
 
   // ---------------------------------------------------------------------------
-  // MAINTENANCE HISTORY SECTION
+  // MAINTENANCE HISTORY SECTION (Real-time Firestore stream)
   // ---------------------------------------------------------------------------
   Widget _buildMaintenanceHistorySection(BuildContext context) {
-    final allHistory = ClientSampleData.maintenanceHistory;
-    final recentTwo = allHistory.take(2).toList();
+    final session = UserSession.instance;
+    final isDemo = session.userId == 'client_porsche_demo';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Section Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return StreamBuilder<List<MaintenanceRecordItem>>(
+      stream: ClientFirestoreService.instance
+          .streamMaintenanceHistory(session.userId),
+      builder: (context, snapshot) {
+        final remoteHistory =
+            snapshot.data ?? const <MaintenanceRecordItem>[];
+        final allHistory = remoteHistory.isNotEmpty
+            ? remoteHistory
+            : (isDemo
+                ? ClientSampleData.maintenanceHistory
+                : const <MaintenanceRecordItem>[]);
+        final recentTwo = allHistory.take(2).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Section Header
             Row(
-              children: const [
-                Icon(
-                  Icons.history,
-                  color: AppColors.primaryOrange,
-                  size: 20,
-                ),
-                SizedBox(width: 8),
-                Text(
-                  'Maintenance History',
-                  style: TextStyle(
-                    color: AppColors.onSurface,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
-            ),
-            InkWell(
-              borderRadius: BorderRadius.circular(6),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const MaintenanceHistoryScreen(),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'VIEW ALL (${allHistory.length})',
-                      style: const TextStyle(
-                        color: AppColors.primaryTint,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
-                      ),
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: const [
+                    Icon(
+                      Icons.history,
+                      color: AppColors.primaryOrange,
+                      size: 20,
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.arrow_forward,
-                      color: AppColors.primaryTint,
-                      size: 13,
+                    SizedBox(width: 8),
+                    Text(
+                      'Maintenance History',
+                      style: TextStyle(
+                        color: AppColors.onSurface,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ],
                 ),
-              ),
+                if (allHistory.isNotEmpty)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const MaintenanceHistoryScreen(),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'VIEW ALL (${allHistory.length})',
+                            style: const TextStyle(
+                              color: AppColors.primaryTint,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.arrow_forward,
+                            color: AppColors.primaryTint,
+                            size: 13,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 10),
+            const SizedBox(height: 10),
 
-        ...List.generate(recentTwo.length, (i) {
-          final item = recentTwo[i];
-          return Padding(
-            padding:
-                EdgeInsets.only(bottom: i < recentTwo.length - 1 ? 12 : 0),
-            child: _historyCard(
-              context: context,
-              title: item.title,
-              subtitle: '${item.dateLabel} • ${item.invoiceId}',
-              price: '\$${item.price.toStringAsFixed(2)}',
-              leftTag: item.leftTag,
-              rightTag: item.rightTag,
-            ),
-          );
-        }),
-      ],
+            if (recentTwo.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.borderSlate.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: const Text(
+                  'No completed services yet.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                ),
+              )
+            else
+              ...List.generate(recentTwo.length, (i) {
+                final item = recentTwo[i];
+                return Padding(
+                  padding: EdgeInsets.only(
+                      bottom: i < recentTwo.length - 1 ? 12 : 0),
+                  child: _historyCard(
+                    context: context,
+                    title: item.title,
+                    subtitle: '${item.dateLabel} • ${item.invoiceId}',
+                    price: '${item.price.toStringAsFixed(0)} DZD',
+                    leftTag: item.leftTag,
+                    rightTag: item.rightTag,
+                  ),
+                );
+              }),
+          ],
+        );
+      },
     );
   }
 
@@ -1449,96 +1495,6 @@ class GarageScreen extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  void _showProfileSheet(BuildContext context, UserSession session) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceContainer,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          border: Border.all(color: AppColors.borderSlate.withValues(alpha: 0.5)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  SafeAvatar(size: 48, initials: session.initials),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          session.displayName,
-                          style: const TextStyle(
-                            color: AppColors.onSurface,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          session.email ?? session.roleLabel,
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(color: AppColors.borderSlate),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.admin_panel_settings,
-                    color: AppColors.primaryOrange),
-                title: const Text(
-                  'Switch to Executive Console (Admin)',
-                  style: TextStyle(color: AppColors.onSurface, fontSize: 13.5),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                  );
-                },
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.logout_rounded, color: AppColors.error),
-                title: const Text(
-                  'Sign Out & Switch Account',
-                  style: TextStyle(color: AppColors.error, fontSize: 13.5),
-                ),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    await FirebaseAuth.instance.signOut();
-                  } catch (_) {}
-                  session.clear();
-                  if (!context.mounted) return;
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (route) => false,
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

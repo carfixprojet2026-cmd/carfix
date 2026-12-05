@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../data/client_sample_data.dart';
+import '../../../../core/services/user_session.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import 'part_selection_screen.dart';
@@ -16,12 +17,14 @@ class FindPartsCategoryScreen extends StatefulWidget {
 
 class _FindPartsCategoryScreenState extends State<FindPartsCategoryScreen> {
   final TextEditingController _searchController = TextEditingController();
-  List<PartCategoryItem> _filteredCategories = ClientSampleData.categories;
+  String _query = '';
 
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(_onSearchChanged);
+    _searchController.addListener(() {
+      setState(() => _query = _searchController.text.trim().toLowerCase());
+    });
   }
 
   @override
@@ -30,24 +33,19 @@ class _FindPartsCategoryScreenState extends State<FindPartsCategoryScreen> {
     super.dispose();
   }
 
-  void _onSearchChanged() {
-    final query = _searchController.text.trim().toLowerCase();
-    setState(() {
-      if (query.isEmpty) {
-        _filteredCategories = ClientSampleData.categories;
-      } else {
-        _filteredCategories = ClientSampleData.categories.where((cat) {
-          return cat.name.toLowerCase().contains(query) ||
-              cat.description.toLowerCase().contains(query);
-        }).toList();
-      }
-    });
+  List<PartCategoryItem> _filterCategories(List<PartCategoryItem> source) {
+    if (_query.isEmpty) return source;
+    return source.where((cat) {
+      return cat.name.toLowerCase().contains(_query) ||
+          cat.description.toLowerCase().contains(_query);
+    }).toList();
   }
 
   void _onCategoryTapped(PartCategoryItem category) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PartSelectionScreen(
+          categoryId: category.id,
           categoryName: category.name,
         ),
       ),
@@ -56,18 +54,32 @@ class _FindPartsCategoryScreenState extends State<FindPartsCategoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = UserSession.instance;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: ClientAppBar(
         title: 'Find Parts',
-        subtitle: 'PORSCHE 911 CARRERA 4S',
+        subtitle: session.vehicleModel,
         onBack: widget.onBack,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: StreamBuilder<List<PartCategoryItem>>(
+        stream: ClientFirestoreService.instance.streamPartCategories(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            );
+          }
+          final allCategories = snapshot.data ?? const <PartCategoryItem>[];
+          final filteredCategories = _filterCategories(allCategories);
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // Fitment Guarantee Banner
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -173,9 +185,9 @@ class _FindPartsCategoryScreenState extends State<FindPartsCategoryScreen> {
                 mainAxisSpacing: 10,
                 childAspectRatio: 1.0,
               ),
-              itemCount: _filteredCategories.length,
+              itemCount: filteredCategories.length,
               itemBuilder: (context, index) {
-                final category = _filteredCategories[index];
+                final category = filteredCategories[index];
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () => _onCategoryTapped(category),
@@ -328,6 +340,8 @@ class _FindPartsCategoryScreenState extends State<FindPartsCategoryScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      );
+        },
       ),
     );
   }

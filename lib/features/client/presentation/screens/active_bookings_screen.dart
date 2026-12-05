@@ -3,6 +3,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
 import '../../data/booking_availability_service.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 
@@ -57,9 +58,14 @@ class _ActiveBookingsScreenState extends State<ActiveBookingsScreen> {
               backgroundColor: AppColors.error,
               foregroundColor: Colors.black,
             ),
-            onPressed: () {
-              BookingAvailabilityService.instance.cancelBooking(booking.id);
+            onPressed: () async {
               Navigator.pop(ctx);
+              try {
+                await ClientFirestoreService.instance
+                    .cancelAppointment(booking.id);
+              } catch (_) {}
+              BookingAvailabilityService.instance.cancelBooking(booking.id);
+              if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Appointment cancelled and slot released.'),
@@ -86,10 +92,18 @@ class _ActiveBookingsScreenState extends State<ActiveBookingsScreen> {
         subtitle: session.vehicleModel,
         onBack: () => Navigator.of(context).pop(),
       ),
-      body: ValueListenableBuilder<List<AppointmentBooking>>(
-        valueListenable:
-            BookingAvailabilityService.instance.activeBookingsNotifier,
-        builder: (context, allBookings, _) {
+      body: StreamBuilder<List<AppointmentBooking>>(
+        stream: ClientFirestoreService.instance
+            .streamActiveBookings(session.userId),
+        builder: (context, snapshot) {
+          final isDemo = session.userId == 'client_porsche_demo';
+          final remote = snapshot.data ?? const <AppointmentBooking>[];
+          final allBookings = remote.isNotEmpty
+              ? remote
+              : (isDemo
+                  ? BookingAvailabilityService
+                      .instance.activeBookingsNotifier.value
+                  : const <AppointmentBooking>[]);
           final bookings = _applyFilter(allBookings);
 
           return SingleChildScrollView(
@@ -422,7 +436,7 @@ class _ActiveBookingsScreenState extends State<ActiveBookingsScreen> {
                   ),
                 ),
                 Text(
-                  '\$${booking.price.toStringAsFixed(2)}',
+                  '${booking.price.toStringAsFixed(0)} DZD',
                   style: const TextStyle(
                     color: AppColors.primaryOrange,
                     fontSize: 14,

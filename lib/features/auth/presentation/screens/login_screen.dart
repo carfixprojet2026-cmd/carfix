@@ -26,9 +26,8 @@ class _LoginScreenState extends State<LoginScreen> {
   AuthMode _authMode = AuthMode.signIn;
 
   // Sign In Controllers
-  final _loginEmailController =
-      TextEditingController(text: 'alexander.vance@porsche-club.com');
-  final _loginPasswordController = TextEditingController(text: 'Porsche911!');
+  final _loginEmailController = TextEditingController();
+  final _loginPasswordController = TextEditingController();
   final PartsShopService _partsShopService = PartsShopService();
 
   // Sign Up Controllers
@@ -124,18 +123,31 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      // 3. Firebase Auth sign in
+      // 4. Firebase Auth sign in
       UserCredential? credential;
       try {
         credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: input,
           password: password,
         );
+      } on FirebaseAuthException catch (authError) {
+        if (authError.code == 'wrong-password' ||
+            authError.code == 'invalid-credential' ||
+            authError.code == 'invalid-email' ||
+            authError.code == 'user-disabled') {
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+            _errorMessage = authError.message ?? 'Invalid email or password.';
+          });
+          return;
+        }
+        debugPrint('Firebase Auth attempt note: ${authError.code}');
       } catch (authError) {
         debugPrint('Firebase Auth attempt note: $authError');
       }
 
-      // 4. Query Firestore `users` collection by UID or email
+      // 5. Query Firestore `users` collection by UID or email
       final firestore = FirebaseFirestore.instance;
       QuerySnapshot userQuery;
 
@@ -145,6 +157,13 @@ class _LoginScreenState extends State<LoginScreen> {
             .where(FirebaseConstants.fieldUid, isEqualTo: credential.user!.uid)
             .limit(1)
             .get();
+        if (userQuery.docs.isEmpty) {
+          userQuery = await firestore
+              .collection(FirebaseConstants.colUsers)
+              .where(FirebaseConstants.fieldEmail, isEqualTo: input)
+              .limit(1)
+              .get();
+        }
       } else {
         userQuery = await firestore
             .collection(FirebaseConstants.colUsers)
@@ -161,10 +180,12 @@ class _LoginScreenState extends State<LoginScreen> {
         final role = data[FirebaseConstants.fieldRole] as String? ??
             FirebaseConstants.roleClient;
         final isActive = data[FirebaseConstants.fieldIsActive] == true;
-        final status = data['status'] as String? ?? (isActive ? 'approved' : 'pending');
+        final status =
+            data['status'] as String? ?? (isActive ? 'approved' : 'pending');
         final fullName = data[FirebaseConstants.fieldFullName] as String? ??
             (input.contains('@') ? input.split('@').first : input);
         final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ?? '';
+        final avatarUrl = data[FirebaseConstants.fieldAvatarUrl] as String?;
         final rawVehicles = data['vehicles'];
         List<UserVehicle>? parsedVehicles;
         if (rawVehicles is List && rawVehicles.isNotEmpty) {
@@ -190,6 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
           fullName: fullName,
           role: role,
           phone: phone,
+          avatarUrl: (avatarUrl != null && avatarUrl.isNotEmpty) ? avatarUrl : null,
           vehicles: parsedVehicles,
           vehicleModel: vehicleModel,
           vehicleYear: vehicleYear,
@@ -197,6 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
           vehicleVin: vehicleVin,
           userData: data,
         );
+        UserSession.instance.startListeningToUserDoc(doc.id);
 
         _routeByRole(
           userId: doc.id,
@@ -209,21 +232,48 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      // Fallback matching client keywords or custom user
-      final fallbackName = credential?.user?.displayName ??
-          (input.contains('@') ? input.split('@').first : input);
-      final fallbackEmail = credential?.user?.email ?? input;
+      // If Firebase Auth succeeded even without a Firestore doc, create a client profile doc
+      if (credential != null && credential.user != null) {
+        final fbUser = credential.user!;
+        final fallbackName = fbUser.displayName ??
+            (input.contains('@') ? input.split('@').first : input);
+        final fallbackEmail = fbUser.email ?? input;
 
-      UserSession.instance.setUser(
-        userId: credential?.user?.uid ?? 'usr_${input.hashCode.abs()}',
-        email: fallbackEmail,
-        fullName: fallbackName,
-        role: FirebaseConstants.roleClient,
-      );
+        await firestore
+            .collection(FirebaseConstants.colUsers)
+            .doc(fbUser.uid)
+            .set({
+          FirebaseConstants.fieldUid: fbUser.uid,
+          FirebaseConstants.fieldEmail: fallbackEmail,
+          FirebaseConstants.fieldFullName: fallbackName,
+          FirebaseConstants.fieldRole: FirebaseConstants.roleClient,
+          FirebaseConstants.fieldIsActive: true,
+          'status': 'active',
+          'vehicles': <Map<String, dynamic>>[],
+          FirebaseConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
+          FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
 
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const ClientHomeShell()),
-      );
+        UserSession.instance.setUser(
+          userId: fbUser.uid,
+          email: fallbackEmail,
+          fullName: fallbackName,
+          role: FirebaseConstants.roleClient,
+        );
+        UserSession.instance.startListeningToUserDoc(fbUser.uid);
+
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ClientHomeShell()),
+        );
+        return;
+      }
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage =
+            'Account not found. Check your credentials or create an account.';
+      });
       return;
     } catch (e) {
       if (!mounted) return;
@@ -307,8 +357,21 @@ class _LoginScreenState extends State<LoginScreen> {
         if (authResult.user != null) {
           uid = authResult.user!.uid;
         }
-      } catch (authError) {
-        debugPrint('Firebase Auth register note: $authError');
+      } on FirebaseAuthException catch (authError) {
+        final msg = (authError.message ?? '').toUpperCase();
+        final isUnconfigured = authError.code == 'operation-not-allowed' ||
+            authError.code == 'internal-error' ||
+            msg.contains('CONFIGURATION_NOT_FOUND');
+        if (!isUnconfigured) {
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+            _errorMessage = authError.message ?? 'Registration failed.';
+          });
+          return;
+        }
+        // Email/Password provider not yet enabled in Firebase Console -> continue with Firestore user doc
+        debugPrint('Firebase Auth unconfigured fallback: ${authError.code}');
       }
 
       final isClient = _selectedRole == FirebaseConstants.roleClient;
@@ -329,12 +392,14 @@ class _LoginScreenState extends State<LoginScreen> {
         FirebaseConstants.fieldFullName: name,
         FirebaseConstants.fieldPhoneNumber: phone.isNotEmpty ? phone : '+1 (310) 555-0100',
         FirebaseConstants.fieldRole: _selectedRole,
+        FirebaseConstants.fieldAvatarUrl: '',
         FirebaseConstants.fieldIsActive: isClient,
         'status': isClient ? 'active' : 'pending',
         'vehicles': <Map<String, dynamic>>[],
         FirebaseConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
         FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
       });
+      UserSession.instance.startListeningToUserDoc(uid);
 
       String? applicationId;
       if (!isClient) {
@@ -766,7 +831,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
         _buildInputField(
           controller: _loginEmailController,
-          hintText: 'alexander.vance@porsche-club.com',
+          hintText: 'Enter your email or username',
           icon: Icons.alternate_email_rounded,
         ),
         const SizedBox(height: 18),
@@ -775,7 +840,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
         _buildInputField(
           controller: _loginPasswordController,
-          hintText: '••••••••••••',
+          hintText: 'Enter your password',
           icon: Icons.key_rounded,
           isPassword: true,
         ),
@@ -809,14 +874,14 @@ class _LoginScreenState extends State<LoginScreen> {
         _buildFieldLabel('SELECT ACCOUNT PLATFORM', Icons.tune_rounded),
         const SizedBox(height: 10),
 
-        // 1. Vehicle Owner Card (Instant Access)
+        // 1. Vehicle Owner Card
         _buildRoleSelectionCard(
           title: 'Driver / Vehicle Owner',
-          subtitle: 'Instant Access • Live Porsche 911 Telemetry & Service',
+          subtitle: 'Book oil changes, diagnostics, and parts',
           roleValue: FirebaseConstants.roleClient,
           icon: Icons.directions_car_filled_rounded,
-          badgeText: 'INSTANT ACTIVATION',
-          badgeColor: const Color(0xFF10B981),
+          badgeText: '',
+          badgeColor: AppColors.primaryOrange,
         ),
 
         const SizedBox(height: 10),
@@ -850,47 +915,41 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
 
-        const SizedBox(height: 12),
+        if (!isClient) ...[
+          const SizedBox(height: 12),
 
-        // Status description pill
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: isClient
-                ? const Color(0xFF10B981).withValues(alpha: 0.08)
-                : AppColors.primaryOrange.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isClient
-                  ? const Color(0xFF10B981).withValues(alpha: 0.25)
-                  : AppColors.primaryOrange.withValues(alpha: 0.25),
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                isClient ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                color: isClient ? const Color(0xFF10B981) : AppColors.primaryOrange,
-                size: 15,
+          // Status description pill (for partner facilities only)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.primaryOrange.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.primaryOrange.withValues(alpha: 0.25),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  isClient
-                      ? 'Client accounts are instantly authorized with vehicle console.'
-                      : 'Partner garage accounts require admin verification before activation.',
-                  style: TextStyle(
-                    color: isClient
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFFFFB59B),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+            ),
+            child: Row(
+              children: const [
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.primaryOrange,
+                  size: 15,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Partner garage accounts require admin verification before activation.',
+                    style: TextStyle(
+                      color: Color(0xFFFFB59B),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
 
         const SizedBox(height: 18),
 
@@ -1021,23 +1080,25 @@ class _LoginScreenState extends State<LoginScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: badgeColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: badgeColor.withValues(alpha: 0.4)),
-                        ),
-                        child: Text(
-                          badgeText,
-                          style: TextStyle(
-                            color: badgeColor,
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w800,
+                      if (badgeText.isNotEmpty) ...[
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: badgeColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: badgeColor.withValues(alpha: 0.4)),
+                          ),
+                          child: Text(
+                            badgeText,
+                            style: TextStyle(
+                              color: badgeColor,
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 3),

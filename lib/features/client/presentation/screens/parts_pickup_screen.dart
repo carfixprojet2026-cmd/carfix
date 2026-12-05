@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../data/client_sample_data.dart';
+import '../../../../core/services/user_session.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 
@@ -14,67 +15,75 @@ class PartsPickupScreen extends StatefulWidget {
 }
 
 class _PartsPickupScreenState extends State<PartsPickupScreen> {
-  final List<ClientGarageShop> _shops = ClientSampleData.pickupShops;
   String? _reservingShopId;
 
-  void _handleBook(ClientGarageShop shop) {
+  Future<void> _handleBook(ClientGarageShop shop) async {
     setState(() => _reservingShopId = shop.id);
 
-    Future.delayed(const Duration(milliseconds: 1000), () {
-      if (!mounted) return;
-      setState(() => _reservingShopId = null);
+    String code = 'PICKUP-PK729';
+    try {
+      if (widget.selectedPart != null) {
+        code = await ClientFirestoreService.instance.reservePartPickup(
+          shop: shop,
+          part: widget.selectedPart!,
+        );
+      }
+    } catch (_) {}
 
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.surfaceContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppColors.primaryOrange, width: 1.5),
-          ),
-          title: Row(
-            children: const [
-              Icon(Icons.check_circle, color: AppColors.primaryOrange, size: 24),
-              SizedBox(width: 10),
-              Text(
-                'Part Reserved & Ready',
-                style: TextStyle(
-                  color: AppColors.onSurface,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
+    if (!mounted) return;
+    setState(() => _reservingShopId = null);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.primaryOrange, width: 1.5),
+        ),
+        title: Row(
+          children: const [
+            Icon(Icons.check_circle, color: AppColors.primaryOrange, size: 24),
+            SizedBox(width: 10),
+            Text(
+              'Part Reserved & Ready',
+              style: TextStyle(
+                color: AppColors.onSurface,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
               ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${widget.selectedPart?.name ?? "OEM Brake Component"} has been secured at the counter for pickup at ${shop.name}.',
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${widget.selectedPart?.name ?? "OEM Component"} has been secured at the counter for pickup at ${shop.name}.',
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(8),
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    _infoRow('Shop', shop.name),
-                    const SizedBox(height: 6),
-                    _infoRow('Address', shop.address),
-                    const SizedBox(height: 6),
-                    _infoRow('Amount Due', '\$${shop.price.toStringAsFixed(2)}'),
-                    const SizedBox(height: 6),
-                    _infoRow('Counter Code', 'PICKUP-PK729'),
-                  ],
-                ),
+              child: Column(
+                children: [
+                  _infoRow('Shop', shop.name),
+                  const SizedBox(height: 6),
+                  _infoRow('Address', shop.address),
+                  const SizedBox(height: 6),
+                  _infoRow('Amount Due', '${shop.price.toStringAsFixed(0)} DZD'),
+                  const SizedBox(height: 6),
+                  _infoRow('Counter Code', code),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
           actions: [
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -87,7 +96,6 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
           ],
         ),
       );
-    });
   }
 
   Widget _infoRow(String label, String value) {
@@ -112,17 +120,32 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = UserSession.instance;
+    final partPrice = widget.selectedPart?.price ?? 340.0;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: ClientAppBar(
         title: 'Find Parts',
-        subtitle: 'PORSCHE 911 CARRERA 4S',
+        subtitle: session.vehicleModel,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: StreamBuilder<List<ClientGarageShop>>(
+        stream: ClientFirestoreService.instance
+            .streamPartsShops(fallbackPrice: partPrice),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            );
+          }
+          final shops = snapshot.data ?? const <ClientGarageShop>[];
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // Header Row: Participating Shops Nearby & Beverly Hills Area
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
@@ -151,13 +174,32 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
             const SizedBox(height: 12),
 
             // List of Shops
-            ListView.separated(
+            if (shops.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.borderSlate.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: const Center(
+                  child: Text(
+                    'No participating parts shops registered yet.',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
+                ),
+              )
+            else
+              ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: _shops.length,
+              itemCount: shops.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final shop = _shops[index];
+                final shop = shops[index];
                 final isReserving = _reservingShopId == shop.id;
 
                 return Container(
@@ -236,7 +278,7 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                '\$${shop.price.toStringAsFixed(2)}',
+                                '${shop.price.toStringAsFixed(0)} DZD',
                                 style: const TextStyle(
                                   color: AppColors.primaryOrange,
                                   fontSize: 18,
@@ -340,6 +382,8 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      );
+        },
       ),
     );
   }

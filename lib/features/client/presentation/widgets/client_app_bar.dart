@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
-import '../../../dashboard/presentation/screens/dashboard_screen.dart';
-import '../../../auth/presentation/screens/login_screen.dart';
+import '../screens/client_profile_screen.dart';
 import 'safe_avatar.dart';
 
 class ClientAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -24,167 +22,6 @@ class ClientAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(64.0);
-
-  void _showProfileSwitchSheet(BuildContext context) {
-    final session = UserSession.instance;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceContainer,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          border: Border.all(color: AppColors.borderSlate.withValues(alpha: 0.5)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: AppColors.textMuted.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                SafeAvatar(
-                  size: 52,
-                  initials: session.initials,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        session.displayName,
-                        style: const TextStyle(
-                          color: AppColors.onSurface,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        session.roleLabel,
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
-                        ),
-                      ),
-                      if (session.email != null)
-                        Text(
-                          session.email!,
-                          style: const TextStyle(
-                            color: AppColors.primaryTint,
-                            fontSize: 11,
-                          ),
-                        ),
-                      Text(
-                        'VIN: ${session.vehicleVin}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 11,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Divider(color: AppColors.borderSlate),
-            const SizedBox(height: 8),
-
-            // Switch to Admin Console option
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.admin_panel_settings,
-                    color: AppColors.primaryOrange, size: 20),
-              ),
-              title: const Text(
-                'Switch to Executive Console (Admin)',
-                style: TextStyle(
-                  color: AppColors.onSurface,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: const Text(
-                'Manage inventory, oils, catalog, and approvals',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios,
-                  color: AppColors.textMuted, size: 14),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                );
-              },
-            ),
-
-            const SizedBox(height: 4),
-
-            // Sign Out / Switch User option
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.logout_rounded,
-                    color: AppColors.error, size: 20),
-              ),
-              title: const Text(
-                'Sign Out & Switch Account',
-                style: TextStyle(
-                  color: AppColors.error,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: const Text(
-                'Return to CARfix authentication gateway',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios,
-                  color: AppColors.textMuted, size: 14),
-              onTap: () async {
-                Navigator.pop(ctx);
-                try {
-                  await FirebaseAuth.instance.signOut();
-                } catch (_) {}
-                session.clear();
-                if (!context.mounted) return;
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (route) => false,
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -295,10 +132,20 @@ class ClientAppBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               if (actions != null) ...actions!,
               const SizedBox(width: 8),
-              SafeAvatar(
-                size: 34,
-                initials: session.initials,
-                onTap: () => _showProfileSwitchSheet(context),
+              AnimatedBuilder(
+                animation: session,
+                builder: (context, _) => SafeAvatar(
+                  size: 34,
+                  initials: session.initials,
+                  imageUrl: session.avatarUrl,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ClientProfileScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
             ],
           ),

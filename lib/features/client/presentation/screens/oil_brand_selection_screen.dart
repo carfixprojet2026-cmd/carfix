@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
-import '../../data/client_sample_data.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import 'oil_model_selection_screen.dart';
@@ -25,12 +25,12 @@ class _OilBrandSelectionScreenState extends State<OilBrandSelectionScreen> {
     super.dispose();
   }
 
-  List<OilBrandItem> get _filteredBrands {
+  List<OilBrandItem> _filterBrands(List<OilBrandItem> source) {
     if (_searchQuery.trim().isEmpty) {
-      return ClientSampleData.oilBrands;
+      return source;
     }
     final q = _searchQuery.trim().toLowerCase();
-    return ClientSampleData.oilBrands
+    return source
         .where((b) =>
             b.name.toLowerCase().contains(q) ||
             b.shortCode.toLowerCase().contains(q) ||
@@ -49,7 +49,6 @@ class _OilBrandSelectionScreenState extends State<OilBrandSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final session = UserSession.instance;
-    final brands = _filteredBrands;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -58,60 +57,72 @@ class _OilBrandSelectionScreenState extends State<OilBrandSelectionScreen> {
         subtitle: session.vehicleModel,
         onBack: widget.onBack,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title Row + Brands Count Pill
-            Row(
+      body: StreamBuilder<List<OilBrandItem>>(
+        stream: ClientFirestoreService.instance.streamOilBrands(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            );
+          }
+          final allBrands = snapshot.data ?? const <OilBrandItem>[];
+          final brands = _filterBrands(allBrands);
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Select Oil Brand',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
+                // Title Row + Brands Count Pill
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          Text(
+                            'Select Oil Brand',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'OEM Approved Formulations',
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryOrange.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.primaryOrange.withValues(alpha: 0.35),
                         ),
                       ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Porsche A40 Approved Formulations',
-                        style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12.5,
+                      child: Text(
+                        '${allBrands.length} Brands',
+                        style: const TextStyle(
+                          color: AppColors.primaryTint,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryOrange.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.primaryOrange.withValues(alpha: 0.35),
                     ),
-                  ),
-                  child: Text(
-                    '${ClientSampleData.oilBrands.length} Brands',
-                    style: const TextStyle(
-                      color: AppColors.primaryTint,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
             // Search Brand Field
             Container(
@@ -190,6 +201,8 @@ class _OilBrandSelectionScreenState extends State<OilBrandSelectionScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      );
+        },
       ),
     );
   }

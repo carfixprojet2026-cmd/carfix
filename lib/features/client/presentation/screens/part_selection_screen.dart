@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../data/client_sample_data.dart';
+import '../../../../core/services/user_session.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import 'parts_pickup_screen.dart';
 
 class PartSelectionScreen extends StatefulWidget {
+  final String categoryId;
   final String categoryName;
 
   const PartSelectionScreen({
     super.key,
+    this.categoryId = 'brakes',
     this.categoryName = 'Brakes',
   });
 
@@ -18,8 +21,6 @@ class PartSelectionScreen extends StatefulWidget {
 }
 
 class _PartSelectionScreenState extends State<PartSelectionScreen> {
-  final List<PartItem> _parts = ClientSampleData.brakeParts;
-
   void _onPartSelected(PartItem part) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -32,17 +33,33 @@ class _PartSelectionScreenState extends State<PartSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = UserSession.instance;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: ClientAppBar(
         title: 'Part Selection',
-        subtitle: 'PORSCHE 911 CARRERA 4S',
+        subtitle: session.vehicleModel,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: StreamBuilder<List<PartItem>>(
+        stream: ClientFirestoreService.instance.streamPartsForCategory(
+          widget.categoryId,
+          widget.categoryName,
+        ),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            );
+          }
+          final parts = snapshot.data ?? const <PartItem>[];
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // Category Selector & Context Subtitle
             Container(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -131,7 +148,7 @@ class _PartSelectionScreenState extends State<PartSelectionScreen> {
                           ),
                         ),
                         child: Text(
-                          '${_parts.length} COMPATIBLE',
+                          '${parts.length} COMPATIBLE',
                           style: const TextStyle(
                             color: AppColors.primaryOrange,
                             fontSize: 10,
@@ -144,7 +161,7 @@ class _PartSelectionScreenState extends State<PartSelectionScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Explore all brake types & performance kits compatible with Porsche 911',
+                    'Explore all ${widget.categoryName.toLowerCase()} components compatible with ${session.vehicleModel}',
                     style: TextStyle(
                       color: AppColors.textMuted.withValues(alpha: 0.8),
                       fontSize: 12,
@@ -156,18 +173,37 @@ class _PartSelectionScreenState extends State<PartSelectionScreen> {
             const SizedBox(height: 16),
 
             // 2-Column Square Grid
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 0.76,
-              ),
-              itemCount: _parts.length,
-              itemBuilder: (context, index) {
-                final part = _parts[index];
+            if (parts.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 42),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.borderSlate.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: const Center(
+                  child: Text(
+                    'No parts listed in this category yet.',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 0.76,
+                ),
+                itemCount: parts.length,
+                itemBuilder: (context, index) {
+                  final part = parts[index];
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () => _onPartSelected(part),
@@ -245,7 +281,7 @@ class _PartSelectionScreenState extends State<PartSelectionScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    '\$${part.price.toStringAsFixed(2)}',
+                                    '${part.price.toStringAsFixed(0)} DZD',
                                     style: const TextStyle(
                                       color: AppColors.onSurface,
                                       fontSize: 12.5,
@@ -326,6 +362,8 @@ class _PartSelectionScreenState extends State<PartSelectionScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      );
+        },
       ),
     );
   }

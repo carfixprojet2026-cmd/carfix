@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../constants/firebase_constants.dart';
@@ -49,7 +50,8 @@ class UserVehicle {
   }
 }
 
-/// Centralized session manager holding the currently active authenticated user profile.
+/// Centralized session manager holding the currently active authenticated user profile,
+/// kept in real-time sync with Firestore `users/{uid}`.
 class UserSession extends ChangeNotifier {
   static final UserSession instance = UserSession._internal();
   UserSession._internal();
@@ -59,12 +61,14 @@ class UserSession extends ChangeNotifier {
   String? fullName;
   String? role;
   String? phone;
+  String? avatarUrl;
   List<UserVehicle> vehicles = [];
   int selectedVehicleIndex = 0;
   Map<String, dynamic>? userData;
 
-  bool get isLoggedIn => userId != null || email != null;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSub;
 
+  bool get isLoggedIn => userId != null || email != null;
   bool get hasVehicles => vehicles.isNotEmpty;
 
   UserVehicle? get activeVehicle {
@@ -124,6 +128,7 @@ class UserSession extends ChangeNotifier {
     required String fullName,
     required String role,
     String? phone,
+    String? avatarUrl,
     List<UserVehicle>? vehicles,
     String? vehicleModel,
     String? vehicleYear,
@@ -136,6 +141,7 @@ class UserSession extends ChangeNotifier {
     this.fullName = fullName;
     this.role = role;
     this.phone = phone ?? this.phone;
+    this.avatarUrl = avatarUrl ?? this.avatarUrl;
     this.userData = userData;
     selectedVehicleIndex = 0;
 
@@ -160,10 +166,86 @@ class UserSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Subscribes to real-time updates on `users/{uid}` in Firestore.
+  void startListeningToUserDoc(String uid) {
+    _userDocSub?.cancel();
+    _userDocSub = FirebaseFirestore.instance
+        .collection(FirebaseConstants.colUsers)
+        .doc(uid)
+        .snapshots()
+        .listen((snap) {
+      if (!snap.exists) return;
+      final data = snap.data();
+      if (data == null) return;
+
+      userData = data;
+      fullName = data[FirebaseConstants.fieldFullName] as String? ?? fullName;
+      email = data[FirebaseConstants.fieldEmail] as String? ?? email;
+      phone = data[FirebaseConstants.fieldPhoneNumber] as String? ?? phone;
+      role = data[FirebaseConstants.fieldRole] as String? ?? role;
+      final url = data[FirebaseConstants.fieldAvatarUrl] as String?;
+      if (url != null) {
+        avatarUrl = url.isEmpty ? null : url;
+      }
+
+      final rawVehicles = data['vehicles'];
+      if (rawVehicles is List) {
+        vehicles = rawVehicles
+            .whereType<Map>()
+            .toList()
+            .asMap()
+            .entries
+            .map((e) => UserVehicle.fromMap(
+                  Map<String, dynamic>.from(e.value),
+                  index: e.key,
+                ))
+            .toList();
+        if (selectedVehicleIndex >= vehicles.length) {
+          selectedVehicleIndex = 0;
+        }
+      }
+      notifyListeners();
+    }, onError: (e) {
+      debugPrint('UserSession Firestore listener note: $e');
+    });
+  }
+
+  void stopListening() {
+    _userDocSub?.cancel();
+    _userDocSub = null;
+  }
+
   void selectVehicle(int index) {
     if (index < 0 || index >= vehicles.length) return;
     selectedVehicleIndex = index;
     notifyListeners();
+  }
+
+  Future<void> updateProfile({
+    String? fullName,
+    String? phone,
+    String? avatarUrl,
+  }) async {
+    if (fullName != null) this.fullName = fullName;
+    if (phone != null) this.phone = phone;
+    if (avatarUrl != null) this.avatarUrl = avatarUrl;
+    notifyListeners();
+
+    if (userId != null && userId!.isNotEmpty) {
+      final updates = <String, dynamic>{
+        FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
+      };
+      if (fullName != null) updates[FirebaseConstants.fieldFullName] = fullName;
+      if (phone != null) updates[FirebaseConstants.fieldPhoneNumber] = phone;
+      if (avatarUrl != null) {
+        updates[FirebaseConstants.fieldAvatarUrl] = avatarUrl;
+      }
+
+      await FirebaseFirestore.instance
+          .collection(FirebaseConstants.colUsers)
+          .doc(userId)
+          .set(updates, SetOptions(merge: true));
+    }
   }
 
   Future<void> addVehicle(UserVehicle vehicle) async {
@@ -171,7 +253,6 @@ class UserSession extends ChangeNotifier {
     selectedVehicleIndex = vehicles.length - 1;
     notifyListeners();
 
-    // Persist to Firestore if user is authenticated with a real userId
     if (userId != null && userId!.isNotEmpty) {
       try {
         await FirebaseFirestore.instance
@@ -183,9 +264,34 @@ class UserSession extends ChangeNotifier {
           'vehicle_year': vehicle.year,
           'license_plate': vehicle.plate,
           'vin': vehicle.vin,
+          FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       } catch (e) {
         debugPrint('Vehicle Firestore sync note: $e');
+      }
+    }
+  }
+
+  Future<void> removeVehicle(int index) async {
+    if (index < 0 || index >= vehicles.length) return;
+    final updated = List<UserVehicle>.from(vehicles)..removeAt(index);
+    vehicles = updated;
+    if (selectedVehicleIndex >= vehicles.length) {
+      selectedVehicleIndex = vehicles.isEmpty ? 0 : vehicles.length - 1;
+    }
+    notifyListeners();
+
+    if (userId != null && userId!.isNotEmpty) {
+      try {
+        await FirebaseFirestore.instance
+            .collection(FirebaseConstants.colUsers)
+            .doc(userId)
+            .set({
+          'vehicles': vehicles.map((v) => v.toMap()).toList(),
+          FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Vehicle delete sync note: $e');
       }
     }
   }
@@ -218,11 +324,13 @@ class UserSession extends ChangeNotifier {
   }
 
   void clear() {
+    stopListening();
     userId = null;
     email = null;
     fullName = null;
     role = null;
     phone = null;
+    avatarUrl = null;
     vehicles = [];
     selectedVehicleIndex = 0;
     userData = null;

@@ -145,7 +145,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                     const SizedBox(height: 6),
                     _dialogRow('Time', _checkInTime),
                     const SizedBox(height: 6),
-                    _dialogRow('Total Rate', '\$${_garage.price.toStringAsFixed(2)} (Guaranteed)'),
+                    _dialogRow('Total Rate', '${_garage.price.toStringAsFixed(0)} DZD (Guaranteed)'),
                     const SizedBox(height: 6),
                     _dialogRow('Booking Ref', 'PORSCHE-OIL-7842'),
                   ],
@@ -457,7 +457,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              '\$${garage.price.toStringAsFixed(2)}',
+                              '${garage.price.toStringAsFixed(0)} DZD',
                               style: const TextStyle(
                                 color: AppColors.primaryOrange,
                                 fontSize: 22,
@@ -715,7 +715,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                             child: Text('•', style: TextStyle(fontSize: 16)),
                           ),
                           Text(
-                            '\$${garage.price.toStringAsFixed(2)}',
+                            '${garage.price.toStringAsFixed(0)} DZD',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,

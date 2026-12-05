@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
-import '../../data/client_sample_data.dart';
+import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import 'oil_change_garage_selection_screen.dart';
@@ -22,17 +22,7 @@ class OilModelSelectionScreen extends StatefulWidget {
 class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  late String _selectedFormulaId;
-
-  List<OilFormulaItem> get _brandFormulas =>
-      ClientSampleData.oilFormulasByBrand[widget.selectedBrand.id] ??
-      ClientSampleData.oilFormulasByBrand['mobil1']!;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedFormulaId = _brandFormulas.first.id;
-  }
+  String _selectedFormulaId = '';
 
   @override
   void dispose() {
@@ -40,12 +30,12 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
     super.dispose();
   }
 
-  List<OilFormulaItem> get _filteredFormulas {
+  List<OilFormulaItem> _filterFormulas(List<OilFormulaItem> source) {
     if (_searchQuery.trim().isEmpty) {
-      return _brandFormulas;
+      return source;
     }
     final q = _searchQuery.trim().toLowerCase();
-    return _brandFormulas
+    return source
         .where((item) =>
             item.name.toLowerCase().contains(q) ||
             item.viscosity.toLowerCase().contains(q) ||
@@ -68,7 +58,6 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final session = UserSession.instance;
-    final formulas = _filteredFormulas;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -77,11 +66,24 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
         subtitle: session.vehicleModel,
         onBack: () => Navigator.of(context).pop(),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: StreamBuilder<List<OilFormulaItem>>(
+        stream: ClientFirestoreService.instance
+            .streamOilFormulas(widget.selectedBrand.id),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            );
+          }
+          final brandFormulas = snapshot.data ?? const <OilFormulaItem>[];
+          final formulas = _filterFormulas(brandFormulas);
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // Back to Brands + Selected Brand Pill
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -173,7 +175,7 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
                     ),
                   ),
                   child: Text(
-                    '${_brandFormulas.length} Oils Available',
+                    '${brandFormulas.length} Oils Available',
                     style: const TextStyle(
                       color: AppColors.primaryOrange,
                       fontSize: 11,
@@ -266,6 +268,8 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      );
+        },
       ),
     );
   }
