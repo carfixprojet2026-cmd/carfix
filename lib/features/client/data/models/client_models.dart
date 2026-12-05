@@ -111,3 +111,41 @@ class AppointmentBooking {
   });
 }
 
+class OilBrandItem {
+  final String id;
+  final String shortCode;
+  final String shortLabel;
+  final String name;
+  final String oilsCountLabel;
+  final bool isRecommended;
+  final Color? accentColor;
+
+  const OilBrandItem({
+    required this.id,
+    required this.shortCode,
+    required this.shortLabel,
+    required this.name,
+    required this.oilsCountLabel,
+    this.isRecommended = false,
+    this.accentColor,
+  });
+}
+
+class OilFormulaItem {
+  final String id;
+  final String brandId;
+  final String name;
+  final String viscosity;
+  final String badge;
+  final bool isOemRecommended;
+
+  const OilFormulaItem({
+    required this.id,
+    required this.brandId,
+    required this.name,
+    required this.viscosity,
+    required this.badge,
+    this.isOemRecommended = false,
+  });
+}
+

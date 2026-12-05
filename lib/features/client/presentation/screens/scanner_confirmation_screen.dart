@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/firebase_constants.dart';
+import '../../data/booking_availability_service.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
@@ -21,19 +23,28 @@ class ScannerConfirmationScreen extends StatefulWidget {
 class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
   final VehicleProfile _vehicle = ClientSampleData.porsche911;
   late ClientGarageShop _garage;
-  String _selectedDate = 'Friday, Oct 25';
-  String _selectedTime = '09:00 AM';
+  late DateTime _selectedDay;
+  late String _selectedDate;
+  late String _selectedTime;
   bool _isBooking = false;
 
   @override
   void initState() {
     super.initState();
     _garage = widget.selectedGarage ?? ClientSampleData.scannerGarages.first;
+    final availability = BookingAvailabilityService.instance;
+    _selectedDay = availability.firstAvailableDay(_garage.id);
+    _selectedDate = BookingAvailabilityService.formatShortDate(_selectedDay);
+    _selectedTime = availability.firstAvailableSlot(_garage.id, _selectedDay) ??
+        BookingAvailabilityService.allTimeSlots.first;
   }
 
   void _openSchedulePicker() {
     TimeSlotPickerSheet.show(
       context: context,
+      garageId: _garage.id,
+      garageName: _garage.name,
+      initialDate: _selectedDay,
       selectedDate: _selectedDate,
       selectedTime: _selectedTime,
       onDateSelected: (newDate) {
@@ -42,17 +53,33 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
       onTimeSelected: (newTime) {
         setState(() => _selectedTime = newTime);
       },
+      onConfirmed: (day, time) {
+        setState(() {
+          _selectedDay = day;
+          _selectedDate = BookingAvailabilityService.formatShortDate(day);
+          _selectedTime = time;
+        });
+      },
     );
   }
 
-  void _handleConfirm() {
+  Future<void> _handleConfirm() async {
     setState(() => _isBooking = true);
 
-    Future.delayed(const Duration(milliseconds: 1000), () {
-      if (!mounted) return;
-      setState(() => _isBooking = false);
+    await BookingAvailabilityService.instance.recordBooking(
+      garageId: _garage.id,
+      garageName: _garage.name,
+      serviceType: FirebaseConstants.serviceScannerDiagnosis,
+      day: _selectedDay,
+      timeSlot: _selectedTime,
+      price: _garage.price,
+      notes: 'OEM PIWIS Computer Diagnostic & Multi-Point Inspection',
+    );
 
-      showDialog(
+    if (!mounted) return;
+    setState(() => _isBooking = false);
+
+    showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: AppColors.surfaceContainer,
@@ -120,7 +147,6 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
           ],
         ),
       );
-    });
   }
 
   Widget _diagRow(String label, String value) {

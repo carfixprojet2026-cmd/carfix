@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
+import '../../data/booking_availability_service.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
@@ -8,11 +10,15 @@ import '../widgets/time_slot_picker_sheet.dart';
 
 class OilChangeScreen extends StatefulWidget {
   final ClientGarageShop? selectedGarage;
+  final OilBrandItem? selectedBrand;
+  final OilFormulaItem? selectedOil;
   final VoidCallback? onBack;
 
   const OilChangeScreen({
     super.key,
     this.selectedGarage,
+    this.selectedBrand,
+    this.selectedOil,
     this.onBack,
   });
 
@@ -22,16 +28,33 @@ class OilChangeScreen extends StatefulWidget {
 
 class _OilChangeScreenState extends State<OilChangeScreen> {
   final VehicleProfile _vehicle = ClientSampleData.porsche911;
-  String _arrivalDate = 'Tomorrow, Oct 24';
-  String _checkInTime = '10:30 AM';
+  late DateTime _selectedDay;
+  late String _arrivalDate;
+  late String _checkInTime;
   bool _isBooking = false;
 
   ClientGarageShop get _garage =>
       widget.selectedGarage ?? ClientSampleData.oilChangeGarages.first;
 
+  String get _oilDisplayName =>
+      widget.selectedOil?.name ?? 'Mobil 1 FS 0W-40';
+
+  @override
+  void initState() {
+    super.initState();
+    final availability = BookingAvailabilityService.instance;
+    _selectedDay = availability.firstAvailableDay(_garage.id);
+    _arrivalDate = BookingAvailabilityService.formatShortDate(_selectedDay);
+    _checkInTime = availability.firstAvailableSlot(_garage.id, _selectedDay) ??
+        BookingAvailabilityService.allTimeSlots.first;
+  }
+
   void _openSchedulePicker() {
     TimeSlotPickerSheet.show(
       context: context,
+      garageId: _garage.id,
+      garageName: _garage.name,
+      initialDate: _selectedDay,
       selectedDate: _arrivalDate,
       selectedTime: _checkInTime,
       onDateSelected: (newDate) {
@@ -40,17 +63,42 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
       onTimeSelected: (newTime) {
         setState(() => _checkInTime = newTime);
       },
+      onConfirmed: (day, time) {
+        setState(() {
+          _selectedDay = day;
+          _arrivalDate = BookingAvailabilityService.formatShortDate(day);
+          _checkInTime = time;
+        });
+      },
     );
   }
 
-  void _confirmBooking() {
+  Future<void> _confirmBooking() async {
     setState(() => _isBooking = true);
 
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (!mounted) return;
-      setState(() => _isBooking = false);
+    await BookingAvailabilityService.instance.recordBooking(
+      garageId: _garage.id,
+      garageName: _garage.name,
+      serviceType: FirebaseConstants.serviceOilChange,
+      day: _selectedDay,
+      timeSlot: _checkInTime,
+      price: _garage.price,
+      notes: 'Oil Formula: $_oilDisplayName',
+    );
 
-      showDialog(
+    if (!mounted) return;
+    setState(() {
+      _isBooking = false;
+      // Advance default selection to next open slot so re-booking is seamless
+      _selectedDay =
+          BookingAvailabilityService.instance.firstAvailableDay(_garage.id);
+      _arrivalDate = BookingAvailabilityService.formatShortDate(_selectedDay);
+      _checkInTime = BookingAvailabilityService.instance
+              .firstAvailableSlot(_garage.id, _selectedDay) ??
+          _checkInTime;
+    });
+
+    showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: AppColors.surfaceContainer,
@@ -91,6 +139,8 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                   children: [
                     _dialogRow('Facility', _garage.name),
                     const SizedBox(height: 6),
+                    _dialogRow('Oil Formula', _oilDisplayName),
+                    const SizedBox(height: 6),
                     _dialogRow('Date', _arrivalDate),
                     const SizedBox(height: 6),
                     _dialogRow('Time', _checkInTime),
@@ -115,7 +165,6 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
           ],
         ),
       );
-    });
   }
 
   Widget _dialogRow(String label, String value) {
@@ -384,8 +433,8 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                       children: [
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
+                          children: [
+                            const Text(
                               'ALL-INCLUSIVE SERVICE TOTAL',
                               style: TextStyle(
                                 color: AppColors.textMuted,
@@ -394,10 +443,10 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                                 letterSpacing: 0.8,
                               ),
                             ),
-                            SizedBox(height: 2),
+                            const SizedBox(height: 2),
                             Text(
-                              'Porsche Factory Approved Oil & Filter',
-                              style: TextStyle(
+                              '$_oilDisplayName • OEM Filter',
+                              style: const TextStyle(
                                 color: AppColors.textSecondary,
                                 fontSize: 11,
                               ),

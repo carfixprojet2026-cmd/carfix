@@ -9,9 +9,16 @@ import '../widgets/client_app_bar.dart';
 import 'oil_change_screen.dart';
 
 class OilChangeGarageSelectionScreen extends StatefulWidget {
+  final OilBrandItem? selectedBrand;
+  final OilFormulaItem? selectedOil;
   final VoidCallback? onBack;
 
-  const OilChangeGarageSelectionScreen({super.key, this.onBack});
+  const OilChangeGarageSelectionScreen({
+    super.key,
+    this.selectedBrand,
+    this.selectedOil,
+    this.onBack,
+  });
 
   @override
   State<OilChangeGarageSelectionScreen> createState() =>
@@ -99,6 +106,8 @@ class _OilChangeGarageSelectionScreenState
       MaterialPageRoute(
         builder: (_) => OilChangeScreen(
           selectedGarage: garage,
+          selectedBrand: widget.selectedBrand,
+          selectedOil: widget.selectedOil,
         ),
       ),
     );
@@ -107,19 +116,64 @@ class _OilChangeGarageSelectionScreenState
   @override
   Widget build(BuildContext context) {
     final session = UserSession.instance;
+    final oilName = widget.selectedOil?.name ?? 'Mobil 1 FS 0W-40';
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: ClientAppBar(
         title: 'Oil Change Garages',
-        subtitle: session.vehicleModel,
-        onBack: widget.onBack,
+        subtitle: '$oilName • ${session.vehicleModel}',
+        onBack: widget.onBack ?? () => Navigator.of(context).pop(),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Back to models header bar (matches find_garages_book_appointment)
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: widget.onBack ?? () => Navigator.of(context).pop(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(
+                          Icons.arrow_back,
+                          color: AppColors.primaryOrange,
+                          size: 16,
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          'Back to models',
+                          style: TextStyle(
+                            color: AppColors.primaryOrange,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${oilName.toUpperCase()}  •  ${session.vehicleModel.toUpperCase()}',
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
             // Certified Network Header
             Row(
               children: const [
