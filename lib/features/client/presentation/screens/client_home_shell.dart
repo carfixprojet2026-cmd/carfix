@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import 'garage_screen.dart';
-import 'oil_change_screen.dart';
+import 'oil_change_garage_selection_screen.dart';
 import 'scanner_garage_selection_screen.dart';
 import 'find_parts_category_screen.dart';
 
@@ -38,7 +38,7 @@ class _ClientHomeShellState extends State<ClientHomeShell> {
         onNavigateToScanner: () => _switchTab(2),
         onNavigateToFindParts: () => _switchTab(3),
       ),
-      OilChangeScreen(
+      OilChangeGarageSelectionScreen(
         onBack: () => _switchTab(0),
       ),
       ScannerGarageSelectionScreen(

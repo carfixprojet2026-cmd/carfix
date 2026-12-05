@@ -1,0 +1,485 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/firebase_constants.dart';
+import '../../../../core/services/user_session.dart';
+import '../../data/client_sample_data.dart';
+import '../../data/models/client_models.dart';
+import '../widgets/client_app_bar.dart';
+import 'oil_change_screen.dart';
+
+class OilChangeGarageSelectionScreen extends StatefulWidget {
+  final VoidCallback? onBack;
+
+  const OilChangeGarageSelectionScreen({super.key, this.onBack});
+
+  @override
+  State<OilChangeGarageSelectionScreen> createState() =>
+      _OilChangeGarageSelectionScreenState();
+}
+
+class _OilChangeGarageSelectionScreenState
+    extends State<OilChangeGarageSelectionScreen> {
+  int _selectedFilterIndex = 0; // 0 = All Garages, 1 = Nearest First, 2 = Top Rated
+  List<ClientGarageShop> _allGarages = List.from(ClientSampleData.oilChangeGarages);
+  List<ClientGarageShop> _garages = List.from(ClientSampleData.oilChangeGarages);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFirestoreGarages();
+  }
+
+  Future<void> _loadFirestoreGarages() async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection(FirebaseConstants.colGarages)
+          .where(FirebaseConstants.fieldGarageType, whereIn: ['oil_change', 'both'])
+          .limit(20)
+          .get();
+
+      if (!mounted || snap.docs.isEmpty) return;
+
+      final remoteGarages = snap.docs.map((doc) {
+        final data = doc.data();
+        final name = data[FirebaseConstants.fieldGarageName] as String? ??
+            'Certified Oil Center';
+        final address = data[FirebaseConstants.fieldAddress] as String? ??
+            data[FirebaseConstants.fieldCity] as String? ??
+            'Verified Facility';
+        final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ??
+            data['phone'] as String? ??
+            '(310) 555-0100';
+        final priceVal = data[FirebaseConstants.fieldPrice] ?? data['oil_change_price'];
+        final price = priceVal is num ? priceVal.toDouble() : 89.0;
+        final ratingVal = data[FirebaseConstants.fieldRating];
+        final rating = ratingVal is num ? ratingVal.toDouble() : 4.8;
+
+        return ClientGarageShop(
+          id: doc.id,
+          name: name,
+          address: address,
+          phone: phone,
+          price: price,
+          rating: rating,
+          specialty: 'CERTIFIED OIL SPECIALIST',
+        );
+      }).toList();
+
+      if (remoteGarages.isNotEmpty) {
+        setState(() {
+          _allGarages = [...remoteGarages, ...ClientSampleData.oilChangeGarages];
+          _applyFilter(_selectedFilterIndex);
+        });
+      }
+    } catch (_) {
+      // Keep instant sample garages fallback
+    }
+  }
+
+  void _applyFilter(int index) {
+    _selectedFilterIndex = index;
+    if (index == 0) {
+      _garages = List.from(_allGarages);
+    } else if (index == 1) {
+      _garages = List.from(_allGarages)..sort((a, b) => a.price.compareTo(b.price));
+    } else {
+      _garages = List.from(_allGarages)..sort((a, b) => b.rating.compareTo(a.rating));
+    }
+  }
+
+  void _onFilterChanged(int index) {
+    setState(() {
+      _applyFilter(index);
+    });
+  }
+
+  void _onBookGarage(ClientGarageShop garage) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OilChangeScreen(
+          selectedGarage: garage,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = UserSession.instance;
+
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: ClientAppBar(
+        title: 'Oil Change Garages',
+        subtitle: session.vehicleModel,
+        onBack: widget.onBack,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Certified Network Header
+            Row(
+              children: const [
+                Icon(Icons.verified, color: AppColors.primaryOrange, size: 16),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'CERTIFIED PORSCHE LUBRICATION NETWORK',
+                    style: TextStyle(
+                      color: AppColors.primaryOrange,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Synthetic Oil Change & Filter Service',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Select an authorized service center stocked with Porsche C40 Mobil 1 0W-40 oil.',
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Quick Filter Pills
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildFilterChip('All Garages (${_allGarages.length})', 0),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('Best Price', 1),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('Top Rated', 2),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Garage List
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _garages.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final garage = _garages[index];
+
+                return Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.borderSlate.withValues(alpha: 0.4),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        garage.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.star,
+                                      color: AppColors.primaryOrange,
+                                      size: 13,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      garage.rating.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.location_on,
+                                        color: AppColors.textMuted, size: 14),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        garage.address,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.call,
+                                        color: AppColors.textMuted, size: 14),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      garage.phone,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text(
+                                'OIL SERVICE',
+                                style: TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '\$${garage.price.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                      color: AppColors.primaryOrange,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.3,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Text(
+                                    'TOTAL',
+                                    style: TextStyle(
+                                      color: AppColors.primaryOrange,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Action Buttons
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 40,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.surfaceContainerHigh,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  elevation: 0,
+                                ),
+                                icon: const Icon(Icons.phone, size: 16),
+                                label: const Text(
+                                  'Call',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Calling ${garage.phone}...'),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: SizedBox(
+                              height: 40,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primaryOrange,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  elevation: 4,
+                                  shadowColor:
+                                      AppColors.primaryOrange.withValues(alpha: 0.4),
+                                ),
+                                icon: const Icon(Icons.calendar_today, size: 16),
+                                label: const Text(
+                                  'Book',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                onPressed: () => _onBookGarage(garage),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // Service Guarantee Box
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.borderSlate.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryOrange.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.water_drop_outlined,
+                      color: AppColors.primaryOrange,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Factory Lubrication Guarantee',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Includes Porsche C40 Mobil 1 0W-40 synthetic fill & OEM oil filter.',
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, int index) {
+    final isSelected = _selectedFilterIndex == index;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: () => _onFilterChanged(index),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primaryOrange : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primaryOrange
+                : AppColors.borderSlate.withValues(alpha: 0.5),
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryOrange.withValues(alpha: 0.35),
+                    blurRadius: 8,
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : AppColors.textSecondary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}

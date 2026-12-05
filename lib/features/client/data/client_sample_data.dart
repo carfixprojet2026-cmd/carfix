@@ -196,5 +196,44 @@ class ClientSampleData {
       specialty: 'CERTIFIED SPECIALIST',
     ),
   ];
+
+  static const List<ClientGarageShop> oilChangeGarages = [
+    ClientGarageShop(
+      id: 'o1',
+      name: 'Apex Precision AutoCare',
+      address: '9482 Wilshire Blvd, Beverly Hills, CA',
+      phone: '(310) 555-0192',
+      price: 89.00,
+      rating: 4.9,
+      specialty: 'MOBIL 1 C40 SPECIALIST',
+    ),
+    ClientGarageShop(
+      id: 'o2',
+      name: 'Silverstone Garage',
+      address: '11824 Santa Monica Blvd, West LA, CA',
+      phone: '(310) 555-0148',
+      price: 92.00,
+      rating: 4.8,
+      specialty: 'MOBIL 1 C40 SPECIALIST',
+    ),
+    ClientGarageShop(
+      id: 'o3',
+      name: 'EuroTech Hub',
+      address: '2410 Olympic Blvd, Santa Monica, CA',
+      phone: '(310) 555-0177',
+      price: 95.00,
+      rating: 4.9,
+      specialty: 'OEM PORSCHE SERVICE',
+    ),
+    ClientGarageShop(
+      id: 'o4',
+      name: 'Westside Performance',
+      address: '1045 Sepulveda Blvd, West LA, CA',
+      phone: '(310) 555-4921',
+      price: 85.00,
+      rating: 4.7,
+      specialty: 'SYNTHETIC LUBE BAY',
+    ),
+  ];
 }
 

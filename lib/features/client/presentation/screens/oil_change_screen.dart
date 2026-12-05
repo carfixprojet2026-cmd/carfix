@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/user_session.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import '../widgets/time_slot_picker_sheet.dart';
 
 class OilChangeScreen extends StatefulWidget {
+  final ClientGarageShop? selectedGarage;
   final VoidCallback? onBack;
 
-  const OilChangeScreen({super.key, this.onBack});
+  const OilChangeScreen({
+    super.key,
+    this.selectedGarage,
+    this.onBack,
+  });
 
   @override
   State<OilChangeScreen> createState() => _OilChangeScreenState();
@@ -19,6 +25,9 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
   String _arrivalDate = 'Tomorrow, Oct 24';
   String _checkInTime = '10:30 AM';
   bool _isBooking = false;
+
+  ClientGarageShop get _garage =>
+      widget.selectedGarage ?? ClientSampleData.oilChangeGarages.first;
 
   void _openSchedulePicker() {
     TimeSlotPickerSheet.show(
@@ -68,7 +77,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Oil service booked for ${_vehicle.displayName} at Apex Precision AutoCare.',
+                'Oil service booked for ${UserSession.instance.vehicleModel} at ${_garage.name}.',
                 style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 12),
@@ -80,11 +89,13 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                 ),
                 child: Column(
                   children: [
+                    _dialogRow('Facility', _garage.name),
+                    const SizedBox(height: 6),
                     _dialogRow('Date', _arrivalDate),
                     const SizedBox(height: 6),
                     _dialogRow('Time', _checkInTime),
                     const SizedBox(height: 6),
-                    _dialogRow('Total Rate', '\$89.00 (Guaranteed)'),
+                    _dialogRow('Total Rate', '\$${_garage.price.toStringAsFixed(2)} (Guaranteed)'),
                     const SizedBox(height: 6),
                     _dialogRow('Booking Ref', 'PORSCHE-OIL-7842'),
                   ],
@@ -121,11 +132,14 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = UserSession.instance;
+    final garage = _garage;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: ClientAppBar(
         title: 'Oil Change Confirmation',
-        subtitle: _vehicle.displayName,
+        subtitle: session.vehicleModel,
         onBack: widget.onBack,
       ),
       body: SingleChildScrollView(
@@ -204,7 +218,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _vehicle.displayName,
+                          session.vehicleModel,
                           style: const TextStyle(
                             color: AppColors.onSurface,
                             fontSize: 16,
@@ -222,7 +236,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                _vehicle.year,
+                                session.vehicleYear,
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
                                   fontSize: 11,
@@ -232,7 +246,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              _vehicle.licensePlate,
+                              session.vehiclePlate,
                               style: const TextStyle(
                                 color: AppColors.primaryTint,
                                 fontSize: 11,
@@ -290,8 +304,8 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Row(
+                          children: [
+                            const Row(
                               children: [
                                 Text(
                                   'CERTIFIED FACILITY',
@@ -310,19 +324,19 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                                 ),
                               ],
                             ),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 4),
                             Text(
-                              'Apex Precision AutoCare',
-                              style: TextStyle(
+                              garage.name,
+                              style: const TextStyle(
                                 color: AppColors.onSurface,
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            SizedBox(height: 2),
+                            const SizedBox(height: 2),
                             Text(
-                              '9482 Wilshire Blvd, Beverly Hills, CA',
-                              style: TextStyle(
+                              garage.address,
+                              style: const TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 12,
                               ),
@@ -343,9 +357,9 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                               color: AppColors.textSecondary, size: 18),
                           onPressed: () {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Connecting call to (310) 555-0192...'),
-                                duration: Duration(seconds: 2),
+                              SnackBar(
+                                content: Text('Connecting call to ${garage.phone}...'),
+                                duration: const Duration(seconds: 2),
                               ),
                             );
                           },
@@ -392,17 +406,17 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                         ),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
-                          children: const [
+                          children: [
                             Text(
-                              '\$89.00',
-                              style: TextStyle(
+                              '\$${garage.price.toStringAsFixed(2)}',
+                              style: const TextStyle(
                                 color: AppColors.primaryOrange,
                                 fontSize: 22,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.5,
                               ),
                             ),
-                            Text(
+                            const Text(
                               'Guaranteed Rate',
                               style: TextStyle(
                                 color: AppColors.textMuted,
@@ -638,8 +652,8 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                       )
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          Text(
+                        children: [
+                          const Text(
                             'CONFIRM BOOKING',
                             style: TextStyle(
                               fontSize: 13.5,
@@ -647,19 +661,19 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                               letterSpacing: 1.0,
                             ),
                           ),
-                          Padding(
+                          const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 8.0),
                             child: Text('•', style: TextStyle(fontSize: 16)),
                           ),
                           Text(
-                            '\$89.00',
-                            style: TextStyle(
+                            '\$${garage.price.toStringAsFixed(2)}',
+                            style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          SizedBox(width: 8),
-                          Icon(Icons.arrow_forward, size: 18),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward, size: 18),
                         ],
                       ),
               ),
