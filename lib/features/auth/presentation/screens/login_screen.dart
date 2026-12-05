@@ -165,10 +165,24 @@ class _LoginScreenState extends State<LoginScreen> {
         final fullName = data[FirebaseConstants.fieldFullName] as String? ??
             (input.contains('@') ? input.split('@').first : input);
         final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ?? '';
-        final vehicleModel = data['vehicle_model'] as String? ?? 'Porsche 911 Carrera 4S';
-        final vehicleYear = data['vehicle_year'] as String? ?? '2022';
-        final vehiclePlate = data['license_plate'] as String? ?? '7XYZ892';
-        final vehicleVin = data['vin'] as String? ?? 'WP0AB2A97NS240911';
+        final rawVehicles = data['vehicles'];
+        List<UserVehicle>? parsedVehicles;
+        if (rawVehicles is List && rawVehicles.isNotEmpty) {
+          parsedVehicles = rawVehicles
+              .whereType<Map>()
+              .toList()
+              .asMap()
+              .entries
+              .map((e) => UserVehicle.fromMap(
+                    Map<String, dynamic>.from(e.value),
+                    index: e.key,
+                  ))
+              .toList();
+        }
+        final vehicleModel = data['vehicle_model'] as String?;
+        final vehicleYear = data['vehicle_year']?.toString();
+        final vehiclePlate = data['license_plate'] as String?;
+        final vehicleVin = data['vin'] as String?;
 
         UserSession.instance.setUser(
           userId: doc.id,
@@ -176,6 +190,7 @@ class _LoginScreenState extends State<LoginScreen> {
           fullName: fullName,
           role: role,
           phone: phone,
+          vehicles: parsedVehicles,
           vehicleModel: vehicleModel,
           vehicleYear: vehicleYear,
           vehiclePlate: vehiclePlate,
@@ -304,10 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
         fullName: name,
         role: _selectedRole,
         phone: phone,
-        vehicleModel: 'Porsche 911 Carrera 4S',
-        vehicleYear: '2022',
-        vehiclePlate: '7XYZ892',
-        vehicleVin: 'WP0AB2A97NS240911',
+        vehicles: const [],
       );
 
       final userDocRef = firestore.collection(FirebaseConstants.colUsers).doc(uid);
@@ -319,10 +331,7 @@ class _LoginScreenState extends State<LoginScreen> {
         FirebaseConstants.fieldRole: _selectedRole,
         FirebaseConstants.fieldIsActive: isClient,
         'status': isClient ? 'active' : 'pending',
-        'vehicle_model': 'Porsche 911 Carrera 4S',
-        'vehicle_year': '2022',
-        'license_plate': '7XYZ892',
-        'vin': 'WP0AB2A97NS240911',
+        'vehicles': <Map<String, dynamic>>[],
         FirebaseConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
         FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
       });

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
+import 'models/client_models.dart';
 
 /// Tracks booked time slots and daily capacity per garage, combining
 /// live Firestore `appointments` with instant in-memory demo availability.
@@ -35,13 +36,79 @@ class BookingAvailabilityService {
   /// Map of `garageKey|YYYY-MM-DD` -> total booking count (for max capacity checks).
   final Map<String, int> _dailyCounts = {};
 
+  /// Live notifier holding all active bookings sorted closest-first.
+  final ValueNotifier<List<AppointmentBooking>> activeBookingsNotifier =
+      ValueNotifier<List<AppointmentBooking>>([]);
+
   void _seedDemoAvailability() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
     final dayPlus2 = today.add(const Duration(days: 2));
     final fullDay = today.add(const Duration(days: 3));
+    final dayPlus4 = today.add(const Duration(days: 4));
     final dayPlus5 = today.add(const Duration(days: 5));
+
+    // Seed initial active bookings (sorted closest upcoming first)
+    activeBookingsNotifier.value = _sortBookings([
+      AppointmentBooking(
+        id: 'bk_1',
+        serviceType: FirebaseConstants.serviceOilChange,
+        title: 'Full Inspection & Synthetic Oil Change',
+        subtitle: '150-Point Digital Diagnostic Scan & Mobil 1 Oil Service',
+        vehicleName: UserSession.instance.vehicleModel,
+        garageName: 'Apex Precision AutoCare',
+        garageAddress: '9482 Wilshire Blvd, Beverly Hills, CA',
+        garagePhone: '(310) 555-0192',
+        date: formatShortDate(tomorrow),
+        time: '09:00 AM',
+        scheduledAt: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 9, 0),
+        price: 89.00,
+        bookingRef: 'CF-8841',
+        bayLabel: 'BAY #03',
+        bayName: 'Apex Bay',
+        specialistName: 'Marcus Vance (Master L1)',
+        specialistRole: 'Certified Diagnostic & Inspection Specialist',
+      ),
+      AppointmentBooking(
+        id: 'bk_2',
+        serviceType: FirebaseConstants.serviceScannerDiagnosis,
+        title: 'OEM PIWIS Computer Diagnostic',
+        subtitle: 'Full ECU Telemetry Sweep & Multi-Point Check',
+        vehicleName: UserSession.instance.vehicleModel,
+        garageName: 'Silverstone Garage',
+        garageAddress: '11824 Santa Monica Blvd, West LA, CA',
+        garagePhone: '(310) 555-0148',
+        date: formatShortDate(dayPlus2),
+        time: '11:00 AM',
+        scheduledAt: DateTime(dayPlus2.year, dayPlus2.month, dayPlus2.day, 11, 0),
+        price: 65.00,
+        bookingRef: 'CF-8854',
+        bayLabel: 'BAY #01',
+        bayName: 'PIWIS Lab',
+        specialistName: 'Elena Rostova (Diag L2)',
+        specialistRole: 'Porsche Telemetry & ECU Specialist',
+      ),
+      AppointmentBooking(
+        id: 'bk_3',
+        serviceType: FirebaseConstants.serviceGeneralCheckup,
+        title: 'Ceramic Brake & Suspension Check',
+        subtitle: 'Pre-Track Pad Thickness & Alignment Verification',
+        vehicleName: UserSession.instance.vehicleModel,
+        garageName: 'EuroTech Hub',
+        garageAddress: '2410 Olympic Blvd, Santa Monica, CA',
+        garagePhone: '(310) 555-0177',
+        date: formatShortDate(dayPlus4),
+        time: '02:00 PM',
+        scheduledAt: DateTime(dayPlus4.year, dayPlus4.month, dayPlus4.day, 14, 0),
+        price: 94.00,
+        bookingRef: 'CF-8890',
+        bayLabel: 'BAY #05',
+        bayName: 'EuroTech',
+        specialistName: 'Liam Thorne (Chassis Tech)',
+        specialistRole: 'Track Alignment & Brake Specialist',
+      ),
+    ]);
 
     // Seed sample booked slots across all sample garages so users immediately
     // see grayed-out booked hours and grayed-out full days.
@@ -221,6 +288,22 @@ class BookingAvailabilityService {
     return cursor;
   }
 
+  List<AppointmentBooking> _sortBookings(List<AppointmentBooking> list) {
+    final copy = List<AppointmentBooking>.from(list);
+    copy.sort((a, b) {
+      final da = a.scheduledAt ?? DateTime(2099);
+      final db = b.scheduledAt ?? DateTime(2099);
+      return da.compareTo(db);
+    });
+    return copy;
+  }
+
+  void cancelBooking(String bookingId) {
+    activeBookingsNotifier.value = activeBookingsNotifier.value
+        .where((b) => b.id != bookingId)
+        .toList();
+  }
+
   /// Records a confirmed booking locally and in Firestore `appointments`.
   Future<void> recordBooking({
     required String garageId,
@@ -233,16 +316,50 @@ class BookingAvailabilityService {
   }) async {
     _markLocal(garageId, day, {timeSlot});
 
+    final session = UserSession.instance;
+    final parsed = parseTimeSlot(timeSlot);
+    final scheduledDt = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      parsed.hour24,
+      parsed.minute,
+    );
+
+    final isOil = serviceType == FirebaseConstants.serviceOilChange;
+    final newBooking = AppointmentBooking(
+      id: 'bk_${DateTime.now().millisecondsSinceEpoch}',
+      serviceType: serviceType,
+      title: isOil
+          ? 'Synthetic Oil & Filter Service'
+          : 'OEM Diagnostic Inspection',
+      subtitle: notes != null && notes.isNotEmpty
+          ? '$garageName • $notes'
+          : '$garageName • Confirmed Slot',
+      vehicleName: session.vehicleModel,
+      garageName: garageName,
+      garageAddress: '',
+      garagePhone: '',
+      date: formatShortDate(day),
+      time: timeSlot,
+      scheduledAt: scheduledDt,
+      price: price,
+      bookingRef:
+          'CF-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}',
+      bayLabel: isOil ? 'BAY #03' : 'BAY #02',
+      bayName: garageName.split(' ').first,
+      specialistName: isOil
+          ? 'Marcus Vance (Master L1)'
+          : 'Elena Rostova (Diag L2)',
+      specialistRole: isOil
+          ? 'Certified Lubrication & Inspection Specialist'
+          : 'Certified Diagnostic & Telemetry Specialist',
+    );
+
+    activeBookingsNotifier.value =
+        _sortBookings([...activeBookingsNotifier.value, newBooking]);
+
     try {
-      final session = UserSession.instance;
-      final parsed = parseTimeSlot(timeSlot);
-      final scheduledDt = DateTime(
-        day.year,
-        day.month,
-        day.day,
-        parsed.hour24,
-        parsed.minute,
-      );
 
       await FirebaseFirestore.instance
           .collection(FirebaseConstants.colAppointments)

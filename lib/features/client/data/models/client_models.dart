@@ -86,28 +86,68 @@ class PartCategoryItem {
 }
 
 class AppointmentBooking {
+  final String id;
   final String serviceType;
+  final String title;
+  final String subtitle;
   final String vehicleName;
   final String garageName;
   final String garageAddress;
   final String garagePhone;
   final String date;
   final String time;
+  final DateTime? scheduledAt;
   final double price;
   final String status;
   final String bookingRef;
+  final String bayLabel;
+  final String bayName;
+  final String specialistName;
+  final String specialistRole;
 
   const AppointmentBooking({
+    this.id = '',
     required this.serviceType,
+    this.title = '',
+    this.subtitle = '',
     required this.vehicleName,
     required this.garageName,
     required this.garageAddress,
     required this.garagePhone,
     required this.date,
     required this.time,
+    this.scheduledAt,
     required this.price,
     this.status = 'Confirmed',
     required this.bookingRef,
+    this.bayLabel = 'BAY #03',
+    this.bayName = 'Apex Bay',
+    this.specialistName = 'Marcus Vance (Master L1)',
+    this.specialistRole = 'Certified Diagnostic & Inspection Specialist',
+  });
+}
+
+class MaintenanceRecordItem {
+  final String id;
+  final String title;
+  final String dateLabel;
+  final String invoiceId;
+  final double price;
+  final String leftTag;
+  final String rightTag;
+  final String garageName;
+  final String category;
+
+  const MaintenanceRecordItem({
+    required this.id,
+    required this.title,
+    required this.dateLabel,
+    required this.invoiceId,
+    required this.price,
+    required this.leftTag,
+    required this.rightTag,
+    required this.garageName,
+    required this.category,
   });
 }
 

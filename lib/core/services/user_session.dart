@@ -1,5 +1,53 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../constants/firebase_constants.dart';
+
+class UserVehicle {
+  final String id;
+  final String make;
+  final String model;
+  final String year;
+  final String generation;
+  final String plate;
+  final String vin;
+
+  const UserVehicle({
+    required this.id,
+    required this.make,
+    required this.model,
+    required this.year,
+    this.generation = 'OEM',
+    required this.plate,
+    this.vin = '',
+  });
+
+  String get displayName =>
+      make.isNotEmpty && !model.toLowerCase().startsWith(make.toLowerCase())
+          ? '$make $model'
+          : model;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'make': make,
+        'model': model,
+        'year': year,
+        'generation': generation,
+        'plate': plate,
+        'vin': vin,
+      };
+
+  factory UserVehicle.fromMap(Map<String, dynamic> map, {int index = 0}) {
+    return UserVehicle(
+      id: map['id'] as String? ?? 'veh_$index',
+      make: map['make'] as String? ?? '',
+      model: map['model'] as String? ?? 'Vehicle',
+      year: map['year']?.toString() ?? '2023',
+      generation: map['generation'] as String? ?? 'OEM',
+      plate: map['plate'] as String? ?? '',
+      vin: map['vin'] as String? ?? '',
+    );
+  }
+}
 
 /// Centralized session manager holding the currently active authenticated user profile.
 class UserSession extends ChangeNotifier {
@@ -11,13 +59,25 @@ class UserSession extends ChangeNotifier {
   String? fullName;
   String? role;
   String? phone;
-  String vehicleModel = 'Porsche 911 Carrera 4S';
-  String vehicleYear = '2022';
-  String vehiclePlate = '7XYZ892';
-  String vehicleVin = 'WP0AB2A97NS240911';
+  List<UserVehicle> vehicles = [];
+  int selectedVehicleIndex = 0;
   Map<String, dynamic>? userData;
 
   bool get isLoggedIn => userId != null || email != null;
+
+  bool get hasVehicles => vehicles.isNotEmpty;
+
+  UserVehicle? get activeVehicle {
+    if (vehicles.isEmpty) return null;
+    final idx = selectedVehicleIndex.clamp(0, vehicles.length - 1);
+    return vehicles[idx];
+  }
+
+  String get vehicleModel => activeVehicle?.displayName ?? 'No Vehicle Added';
+  String get vehicleYear => activeVehicle?.year ?? '';
+  String get vehiclePlate => activeVehicle?.plate ?? '';
+  String get vehicleVin => activeVehicle?.vin ?? '';
+  String get vehicleGeneration => activeVehicle?.generation ?? '';
 
   String get displayName {
     if (fullName != null && fullName!.trim().isNotEmpty) {
@@ -51,7 +111,7 @@ class UserSession extends ChangeNotifier {
         return 'OEM Spare Parts Provider';
       case FirebaseConstants.roleClient:
       default:
-        return 'Porsche Club Member • Verified Driver';
+        return 'Verified Driver';
     }
   }
 
@@ -64,6 +124,7 @@ class UserSession extends ChangeNotifier {
     required String fullName,
     required String role,
     String? phone,
+    List<UserVehicle>? vehicles,
     String? vehicleModel,
     String? vehicleYear,
     String? vehiclePlate,
@@ -75,20 +136,58 @@ class UserSession extends ChangeNotifier {
     this.fullName = fullName;
     this.role = role;
     this.phone = phone ?? this.phone;
-    if (vehicleModel != null && vehicleModel.isNotEmpty) {
-      this.vehicleModel = vehicleModel;
-    }
-    if (vehicleYear != null && vehicleYear.isNotEmpty) {
-      this.vehicleYear = vehicleYear;
-    }
-    if (vehiclePlate != null && vehiclePlate.isNotEmpty) {
-      this.vehiclePlate = vehiclePlate;
-    }
-    if (vehicleVin != null && vehicleVin.isNotEmpty) {
-      this.vehicleVin = vehicleVin;
-    }
     this.userData = userData;
+    selectedVehicleIndex = 0;
+
+    if (vehicles != null) {
+      this.vehicles = List.from(vehicles);
+    } else if (vehicleModel != null && vehicleModel.trim().isNotEmpty) {
+      this.vehicles = [
+        UserVehicle(
+          id: 'veh_1',
+          make: '',
+          model: vehicleModel.trim(),
+          year: vehicleYear ?? '2023',
+          generation: '992',
+          plate: vehiclePlate ?? '',
+          vin: vehicleVin ?? '',
+        ),
+      ];
+    } else {
+      this.vehicles = [];
+    }
+
     notifyListeners();
+  }
+
+  void selectVehicle(int index) {
+    if (index < 0 || index >= vehicles.length) return;
+    selectedVehicleIndex = index;
+    notifyListeners();
+  }
+
+  Future<void> addVehicle(UserVehicle vehicle) async {
+    vehicles = [...vehicles, vehicle];
+    selectedVehicleIndex = vehicles.length - 1;
+    notifyListeners();
+
+    // Persist to Firestore if user is authenticated with a real userId
+    if (userId != null && userId!.isNotEmpty) {
+      try {
+        await FirebaseFirestore.instance
+            .collection(FirebaseConstants.colUsers)
+            .doc(userId)
+            .set({
+          'vehicles': vehicles.map((v) => v.toMap()).toList(),
+          'vehicle_model': vehicle.displayName,
+          'vehicle_year': vehicle.year,
+          'license_plate': vehicle.plate,
+          'vin': vehicle.vin,
+        }, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Vehicle Firestore sync note: $e');
+      }
+    }
   }
 
   void updateVehicle({
@@ -97,10 +196,24 @@ class UserSession extends ChangeNotifier {
     required String plate,
     required String vin,
   }) {
-    vehicleModel = model;
-    vehicleYear = year;
-    vehiclePlate = plate;
-    vehicleVin = vin;
+    final v = UserVehicle(
+      id: activeVehicle?.id ?? 'veh_1',
+      make: '',
+      model: model,
+      year: year,
+      generation: activeVehicle?.generation ?? 'OEM',
+      plate: plate,
+      vin: vin,
+    );
+    if (vehicles.isEmpty) {
+      vehicles = [v];
+      selectedVehicleIndex = 0;
+    } else {
+      final idx = selectedVehicleIndex.clamp(0, vehicles.length - 1);
+      final updated = List<UserVehicle>.from(vehicles);
+      updated[idx] = v;
+      vehicles = updated;
+    }
     notifyListeners();
   }
 
@@ -110,10 +223,8 @@ class UserSession extends ChangeNotifier {
     fullName = null;
     role = null;
     phone = null;
-    vehicleModel = 'Porsche 911 Carrera 4S';
-    vehicleYear = '2022';
-    vehiclePlate = '7XYZ892';
-    vehicleVin = 'WP0AB2A97NS240911';
+    vehicles = [];
+    selectedVehicleIndex = 0;
     userData = null;
     notifyListeners();
   }

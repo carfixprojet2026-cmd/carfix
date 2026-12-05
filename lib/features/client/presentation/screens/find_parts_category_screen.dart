@@ -155,21 +155,6 @@ class _FindPartsCategoryScreenState extends State<FindPartsCategoryScreen> {
                     color: AppColors.textMuted,
                     size: 20,
                   ),
-                  suffixIcon: IconButton(
-                    icon: const Icon(
-                      Icons.qr_code_scanner,
-                      color: AppColors.primaryOrange,
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('VIN / Barcode optical camera scanner active'),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                  ),
                   border: InputBorder.none,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
