@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
 import 'package:carfix/core/services/cloudinary_service.dart';
 import 'package:carfix/core/theme/theme_controller.dart';

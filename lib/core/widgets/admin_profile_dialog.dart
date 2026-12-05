@@ -1,5 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/user_session.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 
@@ -20,6 +22,7 @@ class AdminProfileDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeController = ThemeController.instance;
+    final session = UserSession.instance;
 
     return SafeArea(
       child: Padding(
@@ -48,10 +51,15 @@ class AdminProfileDialog extends StatelessWidget {
                     color: AppColors.primaryOrange,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.person,
-                    color: Colors.white,
-                    size: 30,
+                  child: Center(
+                    child: Text(
+                      session.initials,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -61,12 +69,16 @@ class AdminProfileDialog extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const Text(
-                            'Super Administrator',
-                            style: TextStyle(
-                              color: AppColors.onSurface,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                          Flexible(
+                            child: Text(
+                              session.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.onSurface,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -76,9 +88,9 @@ class AdminProfileDialog extends StatelessWidget {
                               color: AppColors.primaryOrange.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: const Text(
-                              'ROOT',
-                              style: TextStyle(
+                            child: Text(
+                              session.isAdmin ? 'ROOT' : 'STAFF',
+                              style: const TextStyle(
                                 color: AppColors.primaryOrange,
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
@@ -88,9 +100,11 @@ class AdminProfileDialog extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 3),
-                      const Text(
-                        'admin@carfix.auto • Username: CARfix',
-                        style: TextStyle(
+                      Text(
+                        '${session.email ?? "admin@carfix.auto"} • ${session.roleLabel}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 12,
                         ),
@@ -166,8 +180,13 @@ class AdminProfileDialog extends StatelessWidget {
 
             // Logout Button
             InkWell(
-              onTap: () {
+              onTap: () async {
                 Navigator.of(context).pop(); // dismiss modal
+                try {
+                  await FirebaseAuth.instance.signOut();
+                } catch (_) {}
+                session.clear();
+                if (!context.mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
                   MaterialPageRoute(builder: (_) => const LoginScreen()),
                   (route) => false,
@@ -184,12 +203,12 @@ class AdminProfileDialog extends StatelessWidget {
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(Icons.logout, color: AppColors.error, size: 18),
-                    SizedBox(width: 8),
+                  children: [
+                    const Icon(Icons.logout, color: AppColors.error, size: 18),
+                    const SizedBox(width: 8),
                     Text(
-                      'Sign Out (CARfix Admin)',
-                      style: TextStyle(
+                      'Sign Out (${session.displayName})',
+                      style: const TextStyle(
                         color: AppColors.error,
                         fontSize: 13.5,
                         fontWeight: FontWeight.bold,

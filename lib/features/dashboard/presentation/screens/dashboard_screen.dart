@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
 import 'package:carfix/core/widgets/admin_profile_dialog.dart';
 import 'package:carfix/features/approvals/presentation/screens/approvals_screen.dart';
@@ -7,6 +7,7 @@ import 'package:carfix/features/parts_catalog/presentation/screens/parts_catalog
 import 'package:carfix/features/oils_catalog/data/services/oils_catalog_service.dart';
 import 'package:carfix/features/oils_catalog/presentation/widgets/add_brand_dialog.dart';
 import 'package:carfix/features/dashboard/data/services/dashboard_service.dart';
+import 'package:carfix/features/client/presentation/screens/client_home_shell.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -758,6 +759,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
       actions: [
+        IconButton(
+          icon: const Icon(Icons.directions_car,
+              color: AppColors.primaryOrange, size: 20),
+          tooltip: 'Switch to Client / Driver Portal',
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ClientHomeShell()),
+            );
+          },
+        ),
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
           child: InkWell(

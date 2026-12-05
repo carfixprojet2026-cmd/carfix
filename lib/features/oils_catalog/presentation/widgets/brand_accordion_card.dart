@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../data/models/oil_brand_model.dart';
 import '../../data/models/oil_formula_model.dart';
@@ -180,7 +180,7 @@ class _BrandAccordionCardState extends State<BrandAccordionCard> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${widget.brand.manufacturer} • ${widget.brand.oilCount} Formulations cataloged',
+                              '${widget.brand.manufacturer} â€¢ ${widget.brand.oilCount} Formulations cataloged',
                               style: const TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 12,

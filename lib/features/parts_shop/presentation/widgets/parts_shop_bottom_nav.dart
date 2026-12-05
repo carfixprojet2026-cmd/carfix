@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
 import 'package:carfix/features/parts_shop/presentation/screens/my_parts_screen.dart';
 import 'package:carfix/features/parts_shop/presentation/screens/parts_shop_settings_screen.dart';

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../data/models/part_category_model.dart';
@@ -473,7 +473,7 @@ class _CategoryAccordionCardState extends State<CategoryAccordionCard> {
                         ),
                         const SizedBox(width: 6),
                         const Text(
-                          '•',
+                          'â€¢',
                           style: TextStyle(color: AppColors.textMuted),
                         ),
                         const SizedBox(width: 6),

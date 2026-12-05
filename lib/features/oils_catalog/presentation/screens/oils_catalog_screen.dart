@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/admin_profile_dialog.dart';
 import 'package:carfix/features/approvals/presentation/screens/approvals_screen.dart';

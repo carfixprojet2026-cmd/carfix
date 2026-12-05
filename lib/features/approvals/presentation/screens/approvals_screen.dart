@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/admin_profile_dialog.dart';
 import '../../../dashboard/presentation/screens/dashboard_screen.dart';
@@ -415,7 +415,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${app.contactPerson} • ${app.phone}',
+                  '${app.contactPerson} â€¢ ${app.phone}',
                   style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   overflow: TextOverflow.ellipsis,
                 ),
