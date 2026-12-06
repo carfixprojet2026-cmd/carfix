@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/algeria_wilayas.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/widgets/wilaya_picker_sheet.dart';
 import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
@@ -19,6 +21,28 @@ class ScannerGarageSelectionScreen extends StatefulWidget {
 class _ScannerGarageSelectionScreenState
     extends State<ScannerGarageSelectionScreen> {
   int _selectedFilterIndex = 0; // 0 = All Garages, 1 = Nearest First, 2 = Top Rated
+  late String _selectedWilaya;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = UserSession.instance.wilaya;
+    _selectedWilaya = (saved != null && saved.trim().isNotEmpty)
+        ? (AlgeriaWilayas.canonicalize(saved) ?? saved.trim())
+        : AlgeriaWilayas.allWilayasLabel;
+  }
+
+  Future<void> _pickWilaya() async {
+    final chosen = await showWilayaPickerSheet(
+      context,
+      currentWilaya: _selectedWilaya,
+      allowAll: true,
+      title: 'Filter Garages by Wilaya',
+    );
+    if (chosen != null && mounted) {
+      setState(() => _selectedWilaya = chosen);
+    }
+  }
 
   List<ClientGarageShop> _applyFilter(
       List<ClientGarageShop> source, int index) {
@@ -70,7 +94,13 @@ class _ScannerGarageSelectionScreenState
             );
           }
           final allGarages = snapshot.data ?? const <ClientGarageShop>[];
-          final garages = _applyFilter(allGarages, _selectedFilterIndex);
+          final wilayaGarages = allGarages
+              .where((g) => AlgeriaWilayas.matchesWilaya(
+                    g.wilaya.isNotEmpty ? g.wilaya : g.address,
+                    _selectedWilaya,
+                  ))
+              .toList();
+          final garages = _applyFilter(wilayaGarages, _selectedFilterIndex);
 
           return SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
@@ -112,10 +142,14 @@ class _ScannerGarageSelectionScreenState
             ),
             const SizedBox(height: 14),
 
+            // Wilaya Switcher Bar (local view filter only)
+            _buildWilayaFilterBar(),
+            const SizedBox(height: 10),
+
             // Quick Filter Pills
             Row(
               children: [
-                _buildFilterChip('All Garages (${allGarages.length})', 0),
+                _buildFilterChip('All Garages (${wilayaGarages.length})', 0),
                 const SizedBox(width: 8),
                 _buildFilterChip('Nearest First', 1),
                 const SizedBox(width: 8),
@@ -137,24 +171,45 @@ class _ScannerGarageSelectionScreenState
                   ),
                 ),
                 child: Column(
-                  children: const [
-                    Icon(Icons.document_scanner_outlined,
+                  children: [
+                    const Icon(Icons.document_scanner_outlined,
                         color: AppColors.textMuted, size: 36),
-                    SizedBox(height: 10),
+                    const SizedBox(height: 10),
                     Text(
-                      'No diagnostic garages registered yet',
-                      style: TextStyle(
+                      _selectedWilaya == AlgeriaWilayas.allWilayasLabel
+                          ? 'No diagnostic garages registered yet'
+                          : 'No diagnostic garages in $_selectedWilaya',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Scanner garages added in Firestore will appear here in real time.',
+                      _selectedWilaya == AlgeriaWilayas.allWilayasLabel
+                          ? 'Scanner garages added in Firestore will appear here in real time.'
+                          : 'Try switching wilaya above without changing your profile.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                     ),
+                    if (_selectedWilaya != AlgeriaWilayas.allWilayasLabel) ...[
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: () => setState(
+                            () => _selectedWilaya = AlgeriaWilayas.allWilayasLabel),
+                        icon: const Icon(Icons.public,
+                            size: 16, color: AppColors.primaryOrange),
+                        label: const Text(
+                          'Show All Wilayas',
+                          style: TextStyle(
+                            color: AppColors.primaryOrange,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               )
@@ -354,6 +409,53 @@ class _ScannerGarageSelectionScreenState
         ),
       );
         },
+      ),
+    );
+  }
+
+  Widget _buildWilayaFilterBar() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: _pickWilaya,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: AppColors.primaryOrange.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.location_on_outlined,
+                color: AppColors.primaryOrange, size: 17),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Wilaya: $_selectedWilaya',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Text(
+              'Change',
+              style: TextStyle(
+                color: AppColors.primaryOrange,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.keyboard_arrow_down_rounded,
+                color: AppColors.primaryOrange, size: 18),
+          ],
+        ),
       ),
     );
   }

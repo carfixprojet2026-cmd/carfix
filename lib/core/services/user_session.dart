@@ -62,6 +62,7 @@ class UserSession extends ChangeNotifier {
   String? role;
   String? phone;
   String? avatarUrl;
+  String? wilaya;
   List<UserVehicle> vehicles = [];
   int selectedVehicleIndex = 0;
   Map<String, dynamic>? userData;
@@ -129,6 +130,7 @@ class UserSession extends ChangeNotifier {
     required String role,
     String? phone,
     String? avatarUrl,
+    String? wilaya,
     List<UserVehicle>? vehicles,
     String? vehicleModel,
     String? vehicleYear,
@@ -142,6 +144,9 @@ class UserSession extends ChangeNotifier {
     this.role = role;
     this.phone = phone ?? this.phone;
     this.avatarUrl = avatarUrl ?? this.avatarUrl;
+    if (wilaya != null && wilaya.trim().isNotEmpty) {
+      this.wilaya = wilaya.trim();
+    }
     this.userData = userData;
     selectedVehicleIndex = 0;
 
@@ -183,6 +188,10 @@ class UserSession extends ChangeNotifier {
       email = data[FirebaseConstants.fieldEmail] as String? ?? email;
       phone = data[FirebaseConstants.fieldPhoneNumber] as String? ?? phone;
       role = data[FirebaseConstants.fieldRole] as String? ?? role;
+      final storedWilaya = data[FirebaseConstants.fieldWilaya] as String?;
+      if (storedWilaya != null && storedWilaya.trim().isNotEmpty) {
+        wilaya = storedWilaya.trim();
+      }
       final url = data[FirebaseConstants.fieldAvatarUrl] as String?;
       if (url != null) {
         avatarUrl = url.isEmpty ? null : url;
@@ -225,10 +234,13 @@ class UserSession extends ChangeNotifier {
     String? fullName,
     String? phone,
     String? avatarUrl,
+    String? wilaya,
   }) async {
     if (fullName != null) this.fullName = fullName;
     if (phone != null) this.phone = phone;
     if (avatarUrl != null) this.avatarUrl = avatarUrl;
+    final canUpdateWilaya = wilaya != null && isDriver;
+    if (canUpdateWilaya) this.wilaya = wilaya;
     notifyListeners();
 
     if (userId != null && userId!.isNotEmpty) {
@@ -239,6 +251,9 @@ class UserSession extends ChangeNotifier {
       if (phone != null) updates[FirebaseConstants.fieldPhoneNumber] = phone;
       if (avatarUrl != null) {
         updates[FirebaseConstants.fieldAvatarUrl] = avatarUrl;
+      }
+      if (canUpdateWilaya) {
+        updates[FirebaseConstants.fieldWilaya] = wilaya;
       }
 
       await FirebaseFirestore.instance
@@ -331,6 +346,7 @@ class UserSession extends ChangeNotifier {
     role = null;
     phone = null;
     avatarUrl = null;
+    wilaya = null;
     vehicles = [];
     selectedVehicleIndex = 0;
     userData = null;

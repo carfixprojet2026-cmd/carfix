@@ -31,6 +31,7 @@ class ClientGarageShop {
   final String id;
   final String name;
   final String address;
+  final String wilaya;
   final String phone;
   final double price;
   final double rating;
@@ -42,6 +43,7 @@ class ClientGarageShop {
     required this.id,
     required this.name,
     required this.address,
+    this.wilaya = '',
     required this.phone,
     required this.price,
     this.rating = 4.9,

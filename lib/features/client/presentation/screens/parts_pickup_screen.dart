@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/algeria_wilayas.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/widgets/wilaya_picker_sheet.dart';
 import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
@@ -16,6 +18,28 @@ class PartsPickupScreen extends StatefulWidget {
 
 class _PartsPickupScreenState extends State<PartsPickupScreen> {
   String? _reservingShopId;
+  late String _selectedWilaya;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = UserSession.instance.wilaya;
+    _selectedWilaya = (saved != null && saved.trim().isNotEmpty)
+        ? (AlgeriaWilayas.canonicalize(saved) ?? saved.trim())
+        : AlgeriaWilayas.allWilayasLabel;
+  }
+
+  Future<void> _pickWilaya() async {
+    final chosen = await showWilayaPickerSheet(
+      context,
+      currentWilaya: _selectedWilaya,
+      allowAll: true,
+      title: 'Filter Parts Shops by Wilaya',
+    );
+    if (chosen != null && mounted) {
+      setState(() => _selectedWilaya = chosen);
+    }
+  }
 
   Future<void> _handleBook(ClientGarageShop shop) async {
     setState(() => _reservingShopId = shop.id);
@@ -139,33 +163,71 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
               child: CircularProgressIndicator(color: AppColors.primaryOrange),
             );
           }
-          final shops = snapshot.data ?? const <ClientGarageShop>[];
+          final allShops = snapshot.data ?? const <ClientGarageShop>[];
+          final shops = allShops
+              .where((s) => AlgeriaWilayas.matchesWilaya(
+                    s.wilaya.isNotEmpty ? s.wilaya : s.address,
+                    _selectedWilaya,
+                  ))
+              .toList();
 
           return SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            // Header Row: Participating Shops Nearby & Beverly Hills Area
+            // Header Row + Local Wilaya Switcher (does not change profile settings)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: const [
+                children: [
                   Text(
-                    'PARTICIPATING SHOPS NEARBY',
-                    style: TextStyle(
+                    'PARTICIPATING SHOPS (${shops.length})',
+                    style: const TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.0,
                     ),
                   ),
-                  Text(
-                    'Beverly Hills Area',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 11,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: _pickWilaya,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.primaryOrange.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.location_on_outlined,
+                              color: AppColors.primaryOrange, size: 14),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 150),
+                            child: Text(
+                              _selectedWilaya,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(Icons.keyboard_arrow_down_rounded,
+                              color: AppColors.primaryOrange, size: 16),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -185,11 +247,33 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
                     color: AppColors.borderSlate.withValues(alpha: 0.4),
                   ),
                 ),
-                child: const Center(
-                  child: Text(
-                    'No participating parts shops registered yet.',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
-                  ),
+                child: Column(
+                  children: [
+                    Text(
+                      _selectedWilaya == AlgeriaWilayas.allWilayasLabel
+                          ? 'No participating parts shops registered yet.'
+                          : 'No parts shops in $_selectedWilaya.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 13),
+                    ),
+                    if (_selectedWilaya != AlgeriaWilayas.allWilayasLabel) ...[
+                      const SizedBox(height: 10),
+                      TextButton.icon(
+                        onPressed: () => setState(
+                            () => _selectedWilaya = AlgeriaWilayas.allWilayasLabel),
+                        icon: const Icon(Icons.public,
+                            size: 16, color: AppColors.primaryOrange),
+                        label: const Text(
+                          'Show All Wilayas',
+                          style: TextStyle(
+                            color: AppColors.primaryOrange,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               )
             else

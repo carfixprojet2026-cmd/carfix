@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/widgets/wilaya_picker_sheet.dart';
 import '../../../dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:carfix/features/client/presentation/screens/client_home_shell.dart';
 import 'package:carfix/features/parts_shop/data/services/parts_shop_service.dart';
@@ -39,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _signUpPasswordController = TextEditingController();
 
   String _selectedRole = FirebaseConstants.roleClient;
+  String? _selectedWilaya;
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
@@ -198,10 +200,26 @@ class _LoginScreenState extends State<LoginScreen> {
         final fullName = data[FirebaseConstants.fieldFullName] as String? ??
             (input.contains('@') ? input.split('@').first : input);
         final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ?? '';
-        final vehicleModel = data['vehicle_model'] as String? ?? 'Porsche 911 Carrera 4S';
-        final vehicleYear = data['vehicle_year'] as String? ?? '2022';
-        final vehiclePlate = data['license_plate'] as String? ?? '7XYZ892';
-        final vehicleVin = data['vin'] as String? ?? 'WP0AB2A97NS240911';
+        final avatarUrl = data[FirebaseConstants.fieldAvatarUrl] as String?;
+        final wilaya = data[FirebaseConstants.fieldWilaya] as String?;
+        final rawVehicles = data['vehicles'];
+        List<UserVehicle>? parsedVehicles;
+        if (rawVehicles is List && rawVehicles.isNotEmpty) {
+          parsedVehicles = rawVehicles
+              .whereType<Map>()
+              .toList()
+              .asMap()
+              .entries
+              .map((e) => UserVehicle.fromMap(
+                    Map<String, dynamic>.from(e.value),
+                    index: e.key,
+                  ))
+              .toList();
+        }
+        final vehicleModel = data['vehicle_model'] as String?;
+        final vehicleYear = data['vehicle_year']?.toString();
+        final vehiclePlate = data['license_plate'] as String?;
+        final vehicleVin = data['vin'] as String?;
 
         UserSession.instance.setUser(
           userId: doc.id,
@@ -209,6 +227,9 @@ class _LoginScreenState extends State<LoginScreen> {
           fullName: fullName,
           role: role,
           phone: phone,
+          avatarUrl: (avatarUrl != null && avatarUrl.isNotEmpty) ? avatarUrl : null,
+          wilaya: wilaya,
+          vehicles: parsedVehicles,
           vehicleModel: vehicleModel,
           vehicleYear: vehicleYear,
           vehiclePlate: vehiclePlate,
@@ -315,8 +336,13 @@ class _LoginScreenState extends State<LoginScreen> {
     final phone = _signUpPhoneController.text.trim();
     final password = _signUpPasswordController.text.trim();
 
-    if (name.isEmpty || email.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = 'Please complete all required fields.');
+    if (name.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty ||
+        _selectedWilaya == null ||
+        _selectedWilaya!.isEmpty) {
+      setState(() => _errorMessage =
+          'Please complete all required fields, including your wilaya.');
       return;
     }
 
@@ -347,10 +373,8 @@ class _LoginScreenState extends State<LoginScreen> {
         fullName: name,
         role: _selectedRole,
         phone: phone,
-        vehicleModel: 'Porsche 911 Carrera 4S',
-        vehicleYear: '2022',
-        vehiclePlate: '7XYZ892',
-        vehicleVin: 'WP0AB2A97NS240911',
+        wilaya: _selectedWilaya,
+        vehicles: const [],
       );
 
       final userDocRef = firestore.collection(FirebaseConstants.colUsers).doc(uid);
@@ -360,6 +384,8 @@ class _LoginScreenState extends State<LoginScreen> {
         FirebaseConstants.fieldFullName: name,
         FirebaseConstants.fieldPhoneNumber: phone.isNotEmpty ? phone : '+1 (310) 555-0100',
         FirebaseConstants.fieldRole: _selectedRole,
+        FirebaseConstants.fieldWilaya: _selectedWilaya,
+        FirebaseConstants.fieldAvatarUrl: '',
         FirebaseConstants.fieldIsActive: isClient,
         'status': isClient ? 'active' : 'pending',
         'vehicle_model': 'Porsche 911 Carrera 4S',
@@ -379,6 +405,7 @@ class _LoginScreenState extends State<LoginScreen> {
           'business_name': name,
           'email': email,
           'phone': phone,
+          'wilaya': _selectedWilaya,
           'role': _selectedRole,
           'status': 'pending',
           'submitted_at': FieldValue.serverTimestamp(),
@@ -952,9 +979,15 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
         _buildInputField(
           controller: _signUpPhoneController,
-          hintText: '+1 (310) 555-0192',
+          hintText: '+213 555 00 00 00',
           icon: Icons.phone_outlined,
         ),
+
+        const SizedBox(height: 14),
+
+        _buildFieldLabel('WILAYA (69 WILAYAS)', Icons.location_on_outlined),
+        const SizedBox(height: 8),
+        _buildWilayaSelectorField(),
 
         const SizedBox(height: 14),
 
@@ -1164,6 +1197,54 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildWilayaSelectorField() {
+    final hasValue = _selectedWilaya != null && _selectedWilaya!.isNotEmpty;
+    return GestureDetector(
+      onTap: () async {
+        final chosen = await showWilayaPickerSheet(
+          context,
+          currentWilaya: _selectedWilaya,
+        );
+        if (chosen != null && mounted) {
+          setState(() => _selectedWilaya = chosen);
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppColors.borderSlate.withValues(alpha: 0.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.location_city_outlined,
+                color: Colors.white38, size: 18),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                hasValue
+                    ? _selectedWilaya!
+                    : 'Choose your wilaya (01 - 69)',
+                style: TextStyle(
+                  color: hasValue
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.25),
+                  fontSize: hasValue ? 13.5 : 12.5,
+                  fontWeight: hasValue ? FontWeight.w500 : FontWeight.normal,
+                ),
+              ),
+            ),
+            const Icon(Icons.keyboard_arrow_down_rounded,
+                color: Colors.white54, size: 20),
+          ],
+        ),
+      ),
     );
   }
 

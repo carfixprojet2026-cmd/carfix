@@ -246,6 +246,9 @@ class ClientFirestoreService {
         final address = data[FirebaseConstants.fieldAddress] as String? ??
             data[FirebaseConstants.fieldCity] as String? ??
             'Verified Location';
+        final wilaya = data[FirebaseConstants.fieldWilaya] as String? ??
+            data[FirebaseConstants.fieldCity] as String? ??
+            address;
         final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ??
             data['phone'] as String? ??
             'Not listed';
@@ -261,6 +264,7 @@ class ClientFirestoreService {
           id: doc.id,
           name: name,
           address: address,
+          wilaya: wilaya,
           phone: phone,
           price: price,
           rating: rating,
@@ -364,6 +368,10 @@ class ClientFirestoreService {
           address: data['address'] as String? ??
               data['city'] as String? ??
               'Verified Parts Counter',
+          wilaya: data[FirebaseConstants.fieldWilaya] as String? ??
+              data['city'] as String? ??
+              data['address'] as String? ??
+              '',
           phone: data['phone'] as String? ??
               data['phone_number'] as String? ??
               'Not listed',

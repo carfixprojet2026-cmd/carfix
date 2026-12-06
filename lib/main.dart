@@ -131,6 +131,7 @@ class CarFixApp extends StatelessWidget {
             (email.contains('@') ? email.split('@').first : 'Driver');
         final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ?? '';
         final avatarUrl = data[FirebaseConstants.fieldAvatarUrl] as String?;
+        final wilaya = data[FirebaseConstants.fieldWilaya] as String?;
         final rawVehicles = data['vehicles'];
         List<UserVehicle>? parsedVehicles;
         if (rawVehicles is List) {
@@ -154,6 +155,7 @@ class CarFixApp extends StatelessWidget {
           phone: phone,
           avatarUrl:
               (avatarUrl != null && avatarUrl.isNotEmpty) ? avatarUrl : null,
+          wilaya: wilaya,
           vehicles: parsedVehicles,
           vehicleModel: data['vehicle_model'] as String?,
           vehicleYear: data['vehicle_year']?.toString(),

@@ -75,6 +75,7 @@ class FirebaseConstants {
   static const String fieldGarageType = 'garage_type';
   static const String fieldAddress = 'address';
   static const String fieldCity = 'city';
+  static const String fieldWilaya = 'wilaya';
   static const String fieldLatitude = 'latitude';
   static const String fieldLongitude = 'longitude';
   static const String fieldOpeningHours = 'opening_hours';

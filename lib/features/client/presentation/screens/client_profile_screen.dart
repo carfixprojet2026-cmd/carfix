@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/cloudinary_service.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/widgets/wilaya_picker_sheet.dart';
 import '../../../auth/presentation/screens/login_screen.dart';
 import '../../../dashboard/presentation/screens/dashboard_screen.dart';
 import '../widgets/safe_avatar.dart';
@@ -20,6 +21,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
   final _picker = ImagePicker();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
+  String? _selectedWilaya;
 
   bool _isUploadingAvatar = false;
   bool _isSavingProfile = false;
@@ -31,6 +33,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
     final session = UserSession.instance;
     _nameController = TextEditingController(text: session.displayName);
     _phoneController = TextEditingController(text: session.phone ?? '');
+    _selectedWilaya = session.wilaya;
   }
 
   @override
@@ -156,6 +159,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
       await UserSession.instance.updateProfile(
         fullName: name,
         phone: phone,
+        wilaya: UserSession.instance.isDriver ? _selectedWilaya : null,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -509,6 +513,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                         icon: Icons.phone_outlined,
                         keyboardType: TextInputType.phone,
                       ),
+                      const SizedBox(height: 12),
+                      _buildWilayaField(session),
                       const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
@@ -646,6 +652,101 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildWilayaField(UserSession session) {
+    final canChange = session.isDriver;
+    final displayWilaya =
+        (_selectedWilaya != null && _selectedWilaya!.isNotEmpty)
+            ? _selectedWilaya!
+            : (session.wilaya != null && session.wilaya!.isNotEmpty)
+                ? session.wilaya!
+                : 'Not set';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: canChange
+              ? () async {
+                  final chosen = await showWilayaPickerSheet(
+                    context,
+                    currentWilaya:
+                        _selectedWilaya ?? session.wilaya,
+                  );
+                  if (chosen != null && mounted) {
+                    setState(() => _selectedWilaya = chosen);
+                  }
+                }
+              : null,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: canChange
+                    ? AppColors.borderSlate.withValues(alpha: 0.4)
+                    : AppColors.borderSlate.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.location_on_outlined,
+                  color: canChange
+                      ? AppColors.primaryOrange
+                      : AppColors.textMuted,
+                  size: 18,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Wilaya',
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        displayWilaya,
+                        style: TextStyle(
+                          color: canChange ? Colors.white : AppColors.textMuted,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  canChange
+                      ? Icons.keyboard_arrow_down_rounded
+                      : Icons.lock_outline_rounded,
+                  color: AppColors.textMuted,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (!canChange) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'Only client accounts can change their wilaya.',
+            style: TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
