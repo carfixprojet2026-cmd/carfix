@@ -13,6 +13,7 @@ import 'features/auth/presentation/screens/pending_approval_screen.dart';
 import 'features/client/presentation/screens/client_home_shell.dart';
 import 'features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'features/parts_shop/presentation/screens/parts_shop_settings_screen.dart';
+import 'features/garages/presentation/screens/garages_home_shell.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -171,9 +172,16 @@ class CarFixApp extends StatelessWidget {
         } else if (role == FirebaseConstants.roleClient) {
           target = const ClientHomeShell();
         } else if (isActive || status == 'approved') {
-          target = role == FirebaseConstants.roleSparePartsDealer
-              ? const PartsShopSettingsScreen()
-              : const DashboardScreen();
+          final nr = role.trim().toLowerCase();
+          if (nr == FirebaseConstants.roleSparePartsDealer) {
+            target = const PartsShopSettingsScreen();
+          } else if (nr == FirebaseConstants.roleScannerGarage || nr.contains('scanner')) {
+            target = const GaragesHomeShell(isScannerMode: true);
+          } else if (nr == FirebaseConstants.roleOilChangeGarage || nr.contains('garage') || nr.contains('oil')) {
+            target = const GaragesHomeShell();
+          } else {
+            target = const ClientHomeShell();
+          }
         } else {
           target = PendingApprovalScreen(
             userId: doc.id,

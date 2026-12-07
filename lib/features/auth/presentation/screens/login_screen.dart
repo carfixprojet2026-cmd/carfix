@@ -295,25 +295,29 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    final normalizedRole = role.trim().toLowerCase();
     // Partner roles
     if (isActive || status == 'approved') {
-      if (role == FirebaseConstants.roleSparePartsDealer) {
+      if (normalizedRole == FirebaseConstants.roleSparePartsDealer) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const PartsShopSettingsScreen()),
         );
-      } else if (role == FirebaseConstants.roleOilChangeGarage) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const GaragesHomeShell()),
-        );
-      } else if (role == FirebaseConstants.roleScannerGarage) {
+      } else if (normalizedRole == FirebaseConstants.roleScannerGarage ||
+          normalizedRole.contains('scanner')) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => const GaragesHomeShell(isScannerMode: true),
           ),
         );
+      } else if (normalizedRole == FirebaseConstants.roleOilChangeGarage ||
+          normalizedRole.contains('garage') ||
+          normalizedRole.contains('oil')) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const GaragesHomeShell()),
+        );
       } else {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const DashboardScreen()),
+          MaterialPageRoute(builder: (_) => const ClientHomeShell()),
         );
       }
     } else {
