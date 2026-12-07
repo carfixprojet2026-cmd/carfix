@@ -134,7 +134,7 @@ class _ScannerGarageSelectionScreenState
             ),
             const SizedBox(height: 4),
             const Text(
-              'Walk-in diagnostic service only — no advance booking. Drive directly to a certified specialist.',
+              'Select an authorized specialist equipped with OEM PIWIS diagnostic systems.',
               style: TextStyle(
                 color: AppColors.textMuted,
                 fontSize: 12,
@@ -385,9 +385,9 @@ class _ScannerGarageSelectionScreenState
                                   shadowColor:
                                       AppColors.primaryOrange.withValues(alpha: 0.4),
                                 ),
-                                icon: const Icon(Icons.directions_rounded, size: 16),
+                                icon: const Icon(Icons.calendar_today, size: 16),
                                 label: const Text(
-                                  'Visit / Info',
+                                  'Book',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
