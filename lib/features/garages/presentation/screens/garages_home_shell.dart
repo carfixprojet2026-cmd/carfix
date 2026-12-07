@@ -54,7 +54,7 @@ class _GaragesHomeShellState extends State<GaragesHomeShell> {
               child: IndexedStack(
                 index: _currentIndex,
                 children: [
-                  const GarageScheduleScreen(),
+                  GarageScheduleScreen(isScannerMode: widget.isScannerMode),
                   const GarageRequestsScreen(),
                   widget.isScannerMode
                       ? GarageScannersScreen(onOpenSettings: () => _selectTab(3))

@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/services/cloudinary_service.dart';
 import 'package:carfix/core/services/user_session.dart';
 import 'package:carfix/features/auth/presentation/screens/login_screen.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
@@ -17,8 +20,86 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
   final _addressCtrl = TextEditingController();
   final _hoursCtrl = TextEditingController();
   int _activeBays = 4;
+  final ImagePicker _picker = ImagePicker();
   bool _seeded = false;
   bool _saving = false;
+  bool _uploadingLogo = false;
+
+  Future<void> _pickAndUploadLogo(ImageSource source) async {
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 600,
+        maxHeight: 600,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      setState(() => _uploadingLogo = true);
+      final url = await CloudinaryService.uploadImage(
+        File(picked.path),
+        folder: 'carfix_garages',
+      );
+      if (!mounted) return;
+      if (url == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to upload logo to Cloudinary.')),
+        );
+        return;
+      }
+      await GarageService.instance.updateLogoUrl(url);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          content: Text(
+            'Garage logo uploaded via Cloudinary & saved to Firebase.',
+            style: TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload error: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingLogo = false);
+    }
+  }
+
+  void _showLogoPickerSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: AppColors.primaryOrange),
+              title: const Text('Choose from Gallery', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndUploadLogo(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined, color: AppColors.primaryOrange),
+              title: const Text('Take a Photo', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndUploadLogo(ImageSource.camera);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -303,7 +384,44 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceCharcoal,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.borderSlate.withValues(alpha: 0.6)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: profile.logoUrl != null && profile.logoUrl!.isNotEmpty
+                            ? Image.network(profile.logoUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.garage_rounded, color: AppColors.primaryOrange))
+                            : const Icon(Icons.garage_rounded, color: AppColors.primaryOrange),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _uploadingLogo ? null : _showLogoPickerSheet,
+                          icon: _uploadingLogo
+                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryOrange))
+                              : const Icon(Icons.cloud_upload_outlined, size: 17, color: AppColors.primaryTint),
+                          label: Text(
+                            _uploadingLogo ? 'Uploading...' : 'Upload Garage Logo',
+                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: AppColors.surfaceCharcoal,
+                            side: BorderSide(color: AppColors.borderSlate.withValues(alpha: 0.6)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   _buildLabeledInput(
                     label: 'WORKSHOP NAME',
                     controller: _nameCtrl,

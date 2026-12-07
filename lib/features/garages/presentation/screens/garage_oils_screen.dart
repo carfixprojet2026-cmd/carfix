@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
 import 'package:carfix/features/garages/data/models/garage_models.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
+import 'package:carfix/features/oils_catalog/data/models/oil_formula_model.dart';
+import 'package:carfix/features/oils_catalog/data/services/oils_catalog_service.dart';
 
 class GarageOilsScreen extends StatelessWidget {
   final VoidCallback? onOpenSettings;
@@ -517,17 +519,32 @@ class GarageOilsScreen extends StatelessWidget {
     BuildContext context,
     List<GarageOilItemModel> currentOils,
   ) {
-    final available = _catalogTemplates.where(
-      (c) => !currentOils.any((o) => o.id == c.id),
-    ).toList();
-
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => StreamBuilder<List<OilFormulaModel>>(
+        stream: OilsCatalogService().getAllFormulasStream(),
+        builder: (context, snapshot) {
+          final firebaseTemplates = (snapshot.data ?? []).map((f) => GarageOilItemModel(
+                id: f.id,
+                brand: f.brandName.toUpperCase(),
+                specBadge: f.categoryTag,
+                title: f.title,
+                viscosity: f.viscosity,
+                approvals: f.oemSpecs,
+                price: 89.0,
+                priceNote: 'incl. filter',
+                isEnabled: true,
+              ));
+          final pool = firebaseTemplates.isNotEmpty ? firebaseTemplates.toList() : _catalogTemplates;
+          final available = pool.where(
+            (c) => !currentOils.any((o) => o.id == c.id || o.title.toLowerCase() == c.title.toLowerCase()),
+          ).toList();
+
+          return SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -615,6 +632,8 @@ class GarageOilsScreen extends StatelessWidget {
             ],
           ),
         ),
+      );
+        },
       ),
     );
   }

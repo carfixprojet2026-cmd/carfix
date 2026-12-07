@@ -14,6 +14,7 @@ class GarageProfileModel {
   final int maxDailyCapacity;
   final String email;
   final double scannerDiagnosticRate;
+  final String? logoUrl;
 
   const GarageProfileModel({
     required this.id,
@@ -29,6 +30,7 @@ class GarageProfileModel {
     required this.maxDailyCapacity,
     required this.email,
     this.scannerDiagnosticRate = 65.0,
+    this.logoUrl,
   });
 
   factory GarageProfileModel.defaultProfile() {
@@ -64,6 +66,7 @@ class GarageProfileModel {
       'max_daily_capacity': maxDailyCapacity,
       FirebaseConstants.fieldEmail: email,
       'scanner_diagnostic_rate': scannerDiagnosticRate,
+      FirebaseConstants.fieldImageUrl: logoUrl,
     };
   }
 
@@ -89,6 +92,7 @@ class GarageProfileModel {
           'apex.autocare@example.com',
       scannerDiagnosticRate:
           (map['scanner_diagnostic_rate'] as num?)?.toDouble() ?? 65.0,
+      logoUrl: map[FirebaseConstants.fieldImageUrl] as String?,
     );
   }
 
@@ -106,6 +110,7 @@ class GarageProfileModel {
     int? maxDailyCapacity,
     String? email,
     double? scannerDiagnosticRate,
+    String? logoUrl,
   }) {
     return GarageProfileModel(
       id: id ?? this.id,
@@ -122,6 +127,7 @@ class GarageProfileModel {
       email: email ?? this.email,
       scannerDiagnosticRate:
           scannerDiagnosticRate ?? this.scannerDiagnosticRate,
+      logoUrl: logoUrl ?? this.logoUrl,
     );
   }
 }
@@ -139,6 +145,8 @@ class GarageAppointmentModel {
   final double price;
   final String status; // FirebaseConstants.statusPending | statusConfirmed | statusCompleted | statusRejected
   final String? badgeTag; // e.g. 'VIP', 'REPEAT', 'AMG SPEC', 'SCANNER'
+  final String? diagnosticNotes;
+  final DateTime? scheduledDate;
 
   const GarageAppointmentModel({
     required this.id,
@@ -153,6 +161,8 @@ class GarageAppointmentModel {
     required this.price,
     required this.status,
     this.badgeTag,
+    this.diagnosticNotes,
+    this.scheduledDate,
   });
 
   bool get isScanner => serviceType == FirebaseConstants.serviceScannerDiagnosis;
@@ -176,6 +186,8 @@ class GarageAppointmentModel {
       FirebaseConstants.fieldPrice: price,
       'status': status,
       'badge_tag': badgeTag,
+      'diagnostic_notes': diagnosticNotes,
+      'scheduled_date': scheduledDate?.toIso8601String(),
     };
   }
 
@@ -197,6 +209,10 @@ class GarageAppointmentModel {
       price: (map[FirebaseConstants.fieldPrice] as num?)?.toDouble() ?? 89.0,
       status: map['status'] as String? ?? FirebaseConstants.statusConfirmed,
       badgeTag: map['badge_tag'] as String?,
+      diagnosticNotes: map['diagnostic_notes'] as String?,
+      scheduledDate: map['scheduled_date'] != null
+          ? DateTime.tryParse(map['scheduled_date'] as String)
+          : null,
     );
   }
 
@@ -213,6 +229,8 @@ class GarageAppointmentModel {
     double? price,
     String? status,
     String? badgeTag,
+    String? diagnosticNotes,
+    DateTime? scheduledDate,
   }) {
     return GarageAppointmentModel(
       id: id ?? this.id,
@@ -227,6 +245,8 @@ class GarageAppointmentModel {
       price: price ?? this.price,
       status: status ?? this.status,
       badgeTag: badgeTag ?? this.badgeTag,
+      diagnosticNotes: diagnosticNotes ?? this.diagnosticNotes,
+      scheduledDate: scheduledDate ?? this.scheduledDate,
     );
   }
 }
@@ -329,6 +349,34 @@ class GarageScannerItemModel {
     required this.priceNote,
     required this.isEnabled,
   });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'brand': brand,
+      'spec_badge': specBadge,
+      'title': title,
+      'protocols': protocols,
+      'capabilities': capabilities,
+      'price': price,
+      'price_note': priceNote,
+      'is_enabled': isEnabled,
+    };
+  }
+
+  factory GarageScannerItemModel.fromMap(Map<String, dynamic> map, String docId) {
+    return GarageScannerItemModel(
+      id: docId,
+      brand: map['brand'] as String? ?? 'AUTEL',
+      specBadge: map['spec_badge'] as String? ?? 'OEM Bi-Directional',
+      title: map['title'] as String? ?? '',
+      protocols: map['protocols'] as String? ?? 'CAN-FD',
+      capabilities: map['capabilities'] as String? ?? '',
+      price: (map['price'] as num?)?.toDouble() ?? 65.0,
+      priceNote: map['price_note'] as String? ?? 'incl. report',
+      isEnabled: map['is_enabled'] as bool? ?? true,
+    );
+  }
 
   GarageScannerItemModel copyWith({
     String? id,

@@ -4,7 +4,12 @@ import 'package:carfix/features/garages/data/models/garage_models.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
 
 class GarageScheduleScreen extends StatefulWidget {
-  const GarageScheduleScreen({super.key});
+  final bool isScannerMode;
+
+  const GarageScheduleScreen({
+    super.key,
+    this.isScannerMode = false,
+  });
 
   @override
   State<GarageScheduleScreen> createState() => _GarageScheduleScreenState();
@@ -13,6 +18,43 @@ class GarageScheduleScreen extends StatefulWidget {
 class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
   // 'all' | 'upcoming' | 'completed'
   String _filter = 'all';
+  DateTime? _selectedDate;
+  final Map<String, TextEditingController> _scanNotesControllers = {};
+  final Set<String> _notesErrors = {}; // appointment ids with a missing summary
+
+  static const List<String> _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  @override
+  void dispose() {
+    for (final ctrl in _scanNotesControllers.values) {
+      ctrl.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _notesControllerFor(String id) {
+    return _scanNotesControllers.putIfAbsent(id, () => TextEditingController());
+  }
+
+  String _formatHeaderDate(DateTime? date) {
+    if (date == null) return 'Today, Oct 24';
+    final now = DateTime.now();
+    if (date.year == now.year && date.month == now.month && date.day == now.day) {
+      return 'Today, ${_months[date.month - 1]} ${date.day}';
+    }
+    return '${_months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  bool _matchesSelectedDate(GarageAppointmentModel apt) {
+    if (_selectedDate == null) return true;
+    final d = apt.scheduledDate ?? DateTime.now();
+    return d.year == _selectedDate!.year &&
+        d.month == _selectedDate!.month &&
+        d.day == _selectedDate!.day;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,8 +62,8 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
     return AnimatedBuilder(
       animation: service,
       builder: (context, _) {
-        final upcoming = service.upcomingQueue;
-        final completed = service.completedShifts;
+        final upcoming = service.upcomingQueue.where(_matchesSelectedDate).toList();
+        final completed = service.completedShifts.where(_matchesSelectedDate).toList();
         final totalBookings = upcoming.length + completed.length;
 
         final showUpcoming = _filter == 'all' || _filter == 'upcoming';
@@ -40,9 +82,9 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                     children: [
                       Row(
                         children: [
-                          const Text(
-                            'Today, Oct 24',
-                            style: TextStyle(
+                          Text(
+                            _formatHeaderDate(_selectedDate),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
@@ -58,6 +100,30 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                               shape: BoxShape.circle,
                             ),
                           ),
+                          if (_selectedDate != null) ...[
+                            const SizedBox(width: 10),
+                            GestureDetector(
+                              onTap: () => setState(() => _selectedDate = null),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Text(
+                                  'Show All',
+                                  style: TextStyle(
+                                    color: AppColors.primaryTint,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 3),
@@ -73,14 +139,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                   ),
                 ),
                 InkWell(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Viewing Today, Oct 24 Bay Schedule'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
+                  onTap: () => _openReservationsCalendar(context, service),
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
                     width: 40,
@@ -154,7 +213,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
               ),
               const SizedBox(height: 10),
               if (upcoming.isEmpty)
-                _buildEmptyBox('All bay appointments completed for today.')
+                _buildEmptyBox('No active bay appointments for this date.')
               else
                 ...upcoming.map(
                   (apt) => Padding(
@@ -203,6 +262,255 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
           ],
         );
       },
+    );
+  }
+
+  void _openReservationsCalendar(BuildContext context, GarageService service) {
+    DateTime focusedDay = _selectedDate ?? DateTime.now();
+    bool showAllUpcoming = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final allUpcoming = service.appointments
+              .where((a) => !a.isCompleted)
+              .toList();
+          final forDate = service.appointmentsForDate(focusedDay);
+          final displayed = showAllUpcoming ? allUpcoming : forDate;
+
+          return SafeArea(
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.82,
+              minChildSize: 0.55,
+              maxChildSize: 0.94,
+              builder: (_, scrollCtrl) => Column(
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.borderSlate,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.calendar_month_rounded,
+                          color: AppColors.primaryOrange,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Reservations Calendar',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() => _selectedDate = null);
+                            Navigator.pop(ctx);
+                          },
+                          child: const Text(
+                            'Reset',
+                            style: TextStyle(
+                              color: AppColors.primaryTint,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      colorScheme: const ColorScheme.dark(
+                        primary: AppColors.primaryOrange,
+                        onPrimary: Colors.white,
+                        surface: AppColors.surfaceContainerLow,
+                        onSurface: Colors.white,
+                      ),
+                    ),
+                    child: CalendarDatePicker(
+                      initialDate: focusedDay,
+                      firstDate: DateTime.now().subtract(const Duration(days: 7)),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                      onDateChanged: (newDate) {
+                        setModalState(() {
+                          focusedDay = newDate;
+                          showAllUpcoming = false;
+                        });
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        ChoiceChip(
+                          label: Text(
+                            '${_months[focusedDay.month - 1]} ${focusedDay.day} (${forDate.length})',
+                          ),
+                          selected: !showAllUpcoming,
+                          onSelected: (_) =>
+                              setModalState(() => showAllUpcoming = false),
+                          selectedColor: AppColors.primaryOrange,
+                          backgroundColor: AppColors.surfaceContainer,
+                          labelStyle: TextStyle(
+                            color: !showAllUpcoming
+                                ? Colors.white
+                                : AppColors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: Text(
+                            'All Future Months (${allUpcoming.length})',
+                          ),
+                          selected: showAllUpcoming,
+                          onSelected: (_) =>
+                              setModalState(() => showAllUpcoming = true),
+                          selectedColor: AppColors.primaryOrange,
+                          backgroundColor: AppColors.surfaceContainer,
+                          labelStyle: TextStyle(
+                            color: showAllUpcoming
+                                ? Colors.white
+                                : AppColors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () {
+                            setState(() => _selectedDate = focusedDay);
+                            Navigator.pop(ctx);
+                          },
+                          child: const Text(
+                            'Filter Page',
+                            style: TextStyle(
+                              color: AppColors.primaryOrange,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(color: AppColors.borderSlate, height: 16),
+                  Expanded(
+                    child: displayed.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'No reservations scheduled on this date.',
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            controller: scrollCtrl,
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                            itemCount: displayed.length,
+                            itemBuilder: (_, i) {
+                              final item = displayed[i];
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceCharcoal,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: AppColors.borderSlate
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primaryOrange
+                                            .withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(9),
+                                      ),
+                                      child: Icon(
+                                        item.isScanner
+                                            ? Icons.qr_code_scanner_rounded
+                                            : Icons.oil_barrel_outlined,
+                                        color: AppColors.primaryOrange,
+                                        size: 18,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${item.customerName} • ${item.vehicleName}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${item.scheduledDayLabel} • ${item.serviceDetail}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: AppColors.textMuted,
+                                              fontSize: 11.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '\$${item.price.toStringAsFixed(0)}',
+                                      style: const TextStyle(
+                                        color: AppColors.primaryTint,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -257,6 +565,8 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
   Widget _buildActiveBayCard(BuildContext context, GarageAppointmentModel apt) {
     final whole = apt.price.floor();
     final cents = ((apt.price - whole) * 100).round().toString().padLeft(2, '0');
+    final showScanSummaryBox = widget.isScannerMode || apt.isScanner;
+    final notesCtrl = showScanSummaryBox ? _notesControllerFor(apt.id) : null;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -436,6 +746,67 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
             ),
           ),
 
+          if (showScanSummaryBox && notesCtrl != null) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'SCAN DIAGNOSTIC SUMMARY *',
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: notesCtrl,
+              maxLines: 3,
+              minLines: 2,
+              onChanged: (value) {
+                if (_notesErrors.contains(apt.id) && value.trim().isNotEmpty) {
+                  setState(() => _notesErrors.remove(apt.id));
+                }
+              },
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                height: 1.35,
+              ),
+              decoration: InputDecoration(
+                hintText:
+                    'Write how the scan went (DTC codes, ECU health, findings)...',
+                hintStyle: TextStyle(
+                  color: AppColors.textMuted.withValues(alpha: 0.7),
+                  fontSize: 12,
+                ),
+                errorText: _notesErrors.contains(apt.id)
+                    ? 'Summary is required to mark this scan as done'
+                    : null,
+                filled: true,
+                fillColor: AppColors.surfaceCharcoal,
+                contentPadding: const EdgeInsets.all(12),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(11),
+                  borderSide: BorderSide(
+                    color: AppColors.borderSlate.withValues(alpha: 0.55),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(11),
+                  borderSide: const BorderSide(color: AppColors.primaryOrange),
+                ),
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(11),
+                  borderSide: const BorderSide(color: Colors.redAccent),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(11),
+                  borderSide: const BorderSide(color: Colors.redAccent),
+                ),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 14),
 
           // Action Row
@@ -446,12 +817,36 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                   height: 44,
                   child: ElevatedButton.icon(
                     onPressed: () {
-                      GarageService.instance.markAppointmentDone(apt.id);
+                      final notes = notesCtrl?.text.trim() ?? '';
+
+                      // Scan summary is mandatory when the summary box is shown
+                      if (showScanSummaryBox && notes.isEmpty) {
+                        setState(() => _notesErrors.add(apt.id));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            backgroundColor: Colors.redAccent,
+                            content: Text(
+                              'Please write the scan diagnostic summary first.',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+
+                      GarageService.instance.markAppointmentDone(
+                        apt.id,
+                        diagnosticNotes: notes.isEmpty ? null : notes,
+                      );
+                      setState(() => _notesErrors.remove(apt.id));
+
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           backgroundColor: AppColors.surfaceContainerHigh,
                           content: Text(
-                            '${apt.customerName} marked as completed.',
+                            notes.isNotEmpty
+                                ? '${apt.customerName} completed & scan report saved.'
+                                : '${apt.customerName} marked as completed.',
                             style: const TextStyle(color: Colors.white),
                           ),
                         ),
@@ -583,6 +978,26 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
               fontSize: 12.5,
             ),
           ),
+          if (apt.diagnosticNotes != null &&
+              apt.diagnosticNotes!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceCharcoal,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Scan Notes: ${apt.diagnosticNotes}',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11.5,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -684,6 +1099,8 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
             _receiptRow('Vehicle', apt.vehicleName),
             _receiptRow('Service', apt.serviceDetail),
             _receiptRow('Bay / Time', '${apt.bayLabel} • ${apt.scheduledTime}'),
+            if (apt.diagnosticNotes != null && apt.diagnosticNotes!.isNotEmpty)
+              _receiptRow('Scan Notes', apt.diagnosticNotes!),
             const Divider(color: AppColors.borderSlate, height: 20),
             _receiptRow(
               'Total Paid',

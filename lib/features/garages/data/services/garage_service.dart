@@ -190,6 +190,51 @@ class GarageService extends ChangeNotifier {
         status: FirebaseConstants.statusPending,
         badgeTag: 'EV SCAN',
       ),
+      GarageAppointmentModel(
+        id: 'apt_future_1',
+        customerName: 'Noah Sterling',
+        customerPhone: '(310) 555-3318',
+        vehicleName: '2024 BMW M2 Coupe',
+        serviceType: FirebaseConstants.serviceScannerDiagnosis,
+        serviceDetail: 'OBD-II Pre-Track ECU & Boost Check',
+        scheduledTime: '11:00 AM',
+        scheduledDayLabel: 'Tomorrow • 11:00 AM',
+        bayLabel: 'BAY 03',
+        price: 65.0,
+        status: FirebaseConstants.statusConfirmed,
+        badgeTag: 'SCANNER',
+        scheduledDate: DateTime.now().add(const Duration(days: 1)),
+      ),
+      GarageAppointmentModel(
+        id: 'apt_future_2',
+        customerName: 'Chloe Bennett',
+        customerPhone: '(424) 555-7702',
+        vehicleName: '2023 Porsche Macan GTS',
+        serviceType: FirebaseConstants.serviceScannerDiagnosis,
+        serviceDetail: 'PIWIS III Full System & ADAS Check',
+        scheduledTime: '02:30 PM',
+        scheduledDayLabel: 'Next Week • 02:30 PM',
+        bayLabel: 'BAY 03',
+        price: 85.0,
+        status: FirebaseConstants.statusConfirmed,
+        badgeTag: 'SCANNER',
+        scheduledDate: DateTime.now().add(const Duration(days: 5)),
+      ),
+      GarageAppointmentModel(
+        id: 'apt_future_3',
+        customerName: 'Ethan Morales',
+        customerPhone: '(213) 555-8820',
+        vehicleName: '2022 Mercedes-AMG GT 63',
+        serviceType: FirebaseConstants.serviceScannerDiagnosis,
+        serviceDetail: 'Bosch KTS 590 Full Module Scan',
+        scheduledTime: '10:00 AM',
+        scheduledDayLabel: 'Next Month • 10:00 AM',
+        bayLabel: 'BAY 02',
+        price: 85.0,
+        status: FirebaseConstants.statusConfirmed,
+        badgeTag: 'SCANNER',
+        scheduledDate: DateTime.now().add(const Duration(days: 32)),
+      ),
     ];
 
     // Oil Inventory (matches Screenshot 4)
@@ -289,34 +334,127 @@ class GarageService extends ChangeNotifier {
     ];
   }
 
-  /// Syncs with Firestore `colGarages` if available, seeding defaults if empty.
+  DocumentReference<Map<String, dynamic>> get _garageDoc =>
+      _firestore.collection(FirebaseConstants.colGarages).doc(_defaultGarageId);
+
+  /// Syncs profile, appointments, oils, and scanners with Firestore.
   Future<void> syncWithFirestore() async {
     if (_hasSyncedFirestore) return;
     _hasSyncedFirestore = true;
     try {
-      final docRef = _firestore
-          .collection(FirebaseConstants.colGarages)
-          .doc(_defaultGarageId);
-      final snap = await docRef.get();
+      final snap = await _garageDoc.get();
       if (snap.exists && snap.data() != null) {
         _profile = GarageProfileModel.fromMap(snap.data()!, snap.id);
-        notifyListeners();
       } else {
-        await docRef.set(_profile.toMap());
+        await _garageDoc.set(_profile.toMap());
       }
+
+      final oilsSnap = await _garageDoc.collection('oils').get();
+      if (oilsSnap.docs.isNotEmpty) {
+        _oils = oilsSnap.docs
+            .map((d) => GarageOilItemModel.fromMap(d.data(), d.id))
+            .toList();
+      } else {
+        for (final oil in _oils) {
+          await _garageDoc.collection('oils').doc(oil.id).set(oil.toMap());
+        }
+      }
+
+      final scannersSnap = await _garageDoc.collection('scanners').get();
+      if (scannersSnap.docs.isNotEmpty) {
+        _scanners = scannersSnap.docs
+            .map((d) => GarageScannerItemModel.fromMap(d.data(), d.id))
+            .toList();
+      } else {
+        for (final sc in _scanners) {
+          await _garageDoc.collection('scanners').doc(sc.id).set(sc.toMap());
+        }
+      }
+
+      final aptSnap = await _firestore
+          .collection(FirebaseConstants.colAppointments)
+          .where('garage_id', isEqualTo: _defaultGarageId)
+          .get();
+      if (aptSnap.docs.isNotEmpty) {
+        _appointments = aptSnap.docs
+            .map((d) => GarageAppointmentModel.fromMap(d.data(), d.id))
+            .toList();
+      } else {
+        for (final apt in _appointments) {
+          await _persistAppointment(apt);
+        }
+      }
+
+      notifyListeners();
     } catch (e) {
       debugPrint('GarageService Firestore sync note: $e');
     }
   }
 
-  Future<void> markAppointmentDone(String appointmentId) async {
+  Future<void> updateLogoUrl(String logoUrl) async {
+    _profile = _profile.copyWith(logoUrl: logoUrl);
+    notifyListeners();
+    try {
+      await _garageDoc.set(
+        {FirebaseConstants.fieldImageUrl: logoUrl},
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('GarageService logo save note: $e');
+    }
+  }
+
+  Future<void> saveDiagnosticReport({
+    required String appointmentId,
+    required String vehicleName,
+    required String customerName,
+    required String notes,
+    String? reportImageUrl,
+  }) async {
+    try {
+      await _firestore.collection(FirebaseConstants.colDiagnosticReports).add({
+        'garage_id': _defaultGarageId,
+        'appointment_id': appointmentId,
+        'vehicle_name': vehicleName,
+        'customer_name': customerName,
+        'notes': notes,
+        FirebaseConstants.fieldImageUrl: reportImageUrl,
+        FirebaseConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('GarageService diagnostic report save note: $e');
+    }
+  }
+
+  List<GarageAppointmentModel> appointmentsForDate(DateTime date) {
+    return _appointments.where((a) {
+      final d = a.scheduledDate ?? DateTime.now();
+      return d.year == date.year && d.month == date.month && d.day == date.day;
+    }).toList();
+  }
+
+  Future<void> markAppointmentDone(
+    String appointmentId, {
+    String? diagnosticNotes,
+  }) async {
     final idx = _appointments.indexWhere((a) => a.id == appointmentId);
     if (idx == -1) return;
+    final trimmedNotes = diagnosticNotes?.trim();
     _appointments[idx] = _appointments[idx].copyWith(
       status: FirebaseConstants.statusCompleted,
+      diagnosticNotes:
+          (trimmedNotes != null && trimmedNotes.isNotEmpty) ? trimmedNotes : null,
     );
     notifyListeners();
     _persistAppointment(_appointments[idx]);
+    if (trimmedNotes != null && trimmedNotes.isNotEmpty) {
+      saveDiagnosticReport(
+        appointmentId: _appointments[idx].id,
+        vehicleName: _appointments[idx].vehicleName,
+        customerName: _appointments[idx].customerName,
+        notes: trimmedNotes,
+      );
+    }
   }
 
   Future<void> undoCompletedAppointment(String appointmentId) async {
@@ -352,50 +490,68 @@ class GarageService extends ChangeNotifier {
     _persistAppointment(_appointments[idx]);
   }
 
-  void toggleOilItem(String oilId, bool isEnabled) {
+  Future<void> toggleOilItem(String oilId, bool isEnabled) async {
     final idx = _oils.indexWhere((o) => o.id == oilId);
     if (idx == -1) return;
     _oils[idx] = _oils[idx].copyWith(isEnabled: isEnabled);
     notifyListeners();
+    try {
+      await _garageDoc.collection('oils').doc(oilId).set(_oils[idx].toMap(), SetOptions(merge: true));
+    } catch (_) {}
   }
 
-  void updateOilPrice(String oilId, double newPrice) {
+  Future<void> updateOilPrice(String oilId, double newPrice) async {
     final idx = _oils.indexWhere((o) => o.id == oilId);
     if (idx == -1) return;
     _oils[idx] = _oils[idx].copyWith(price: newPrice);
     notifyListeners();
+    try {
+      await _garageDoc.collection('oils').doc(oilId).set(_oils[idx].toMap(), SetOptions(merge: true));
+    } catch (_) {}
   }
 
-  void addOilFromCatalog(GarageOilItemModel item) {
+  Future<void> addOilFromCatalog(GarageOilItemModel item) async {
     final exists = _oils.any(
       (o) => o.title.toLowerCase() == item.title.toLowerCase(),
     );
     if (exists) return;
     _oils.add(item);
     notifyListeners();
+    try {
+      await _garageDoc.collection('oils').doc(item.id).set(item.toMap());
+    } catch (_) {}
   }
 
-  void toggleScannerItem(String scannerId, bool isEnabled) {
+  Future<void> toggleScannerItem(String scannerId, bool isEnabled) async {
     final idx = _scanners.indexWhere((s) => s.id == scannerId);
     if (idx == -1) return;
     _scanners[idx] = _scanners[idx].copyWith(isEnabled: isEnabled);
     notifyListeners();
+    try {
+      await _garageDoc.collection('scanners').doc(scannerId).set(_scanners[idx].toMap(), SetOptions(merge: true));
+    } catch (_) {}
   }
 
-  void updateScannerPrice(String scannerId, double newPrice) {
+  Future<void> updateScannerPrice(String scannerId, double newPrice) async {
     final idx = _scanners.indexWhere((s) => s.id == scannerId);
     if (idx == -1) return;
     _scanners[idx] = _scanners[idx].copyWith(price: newPrice);
     notifyListeners();
+    try {
+      await _garageDoc.collection('scanners').doc(scannerId).set(_scanners[idx].toMap(), SetOptions(merge: true));
+    } catch (_) {}
   }
 
-  void addScannerFromCatalog(GarageScannerItemModel item) {
+  Future<void> addScannerFromCatalog(GarageScannerItemModel item) async {
     final exists = _scanners.any(
       (s) => s.title.toLowerCase() == item.title.toLowerCase(),
     );
     if (exists) return;
     _scanners.add(item);
     notifyListeners();
+    try {
+      await _garageDoc.collection('scanners').doc(item.id).set(item.toMap());
+    } catch (_) {}
   }
 
   Future<void> updateWorkshopProfile({
@@ -464,10 +620,12 @@ class GarageService extends ChangeNotifier {
 
   Future<void> _persistAppointment(GarageAppointmentModel apt) async {
     try {
+      final data = apt.toMap();
+      data['garage_id'] = _defaultGarageId;
       await _firestore
           .collection(FirebaseConstants.colAppointments)
           .doc(apt.id)
-          .set(apt.toMap(), SetOptions(merge: true));
+          .set(data, SetOptions(merge: true));
     } catch (e) {
       debugPrint('GarageService appointment persist note: $e');
     }

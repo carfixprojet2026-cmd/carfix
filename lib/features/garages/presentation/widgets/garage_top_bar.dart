@@ -181,11 +181,22 @@ class GarageTopBar extends StatelessWidget {
                       color: AppColors.primaryOrange.withValues(alpha: 0.45),
                     ),
                   ),
-                  child: const Icon(
-                    Icons.person_outline_rounded,
-                    color: AppColors.surfaceDark,
-                    size: 19,
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: profile.logoUrl != null && profile.logoUrl!.isNotEmpty
+                      ? Image.network(
+                          profile.logoUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.person_outline_rounded,
+                            color: AppColors.surfaceDark,
+                            size: 19,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.person_outline_rounded,
+                          color: AppColors.surfaceDark,
+                          size: 19,
+                        ),
                 ),
               ),
             ],

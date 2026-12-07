@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/firebase_constants.dart';
-import '../../data/booking_availability_service.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
-import '../widgets/time_slot_picker_sheet.dart';
 
 class ScannerConfirmationScreen extends StatefulWidget {
   final ClientGarageShop? selectedGarage;
@@ -23,150 +20,11 @@ class ScannerConfirmationScreen extends StatefulWidget {
 class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
   final VehicleProfile _vehicle = ClientSampleData.porsche911;
   late ClientGarageShop _garage;
-  late DateTime _selectedDay;
-  late String _selectedDate;
-  late String _selectedTime;
-  bool _isBooking = false;
 
   @override
   void initState() {
     super.initState();
     _garage = widget.selectedGarage ?? ClientSampleData.scannerGarages.first;
-    final availability = BookingAvailabilityService.instance;
-    _selectedDay = availability.firstAvailableDay(_garage.id);
-    _selectedDate = BookingAvailabilityService.formatShortDate(_selectedDay);
-    _selectedTime = availability.firstAvailableSlot(_garage.id, _selectedDay) ??
-        BookingAvailabilityService.allTimeSlots.first;
-  }
-
-  void _openSchedulePicker() {
-    TimeSlotPickerSheet.show(
-      context: context,
-      garageId: _garage.id,
-      garageName: _garage.name,
-      initialDate: _selectedDay,
-      selectedDate: _selectedDate,
-      selectedTime: _selectedTime,
-      onDateSelected: (newDate) {
-        setState(() => _selectedDate = newDate);
-      },
-      onTimeSelected: (newTime) {
-        setState(() => _selectedTime = newTime);
-      },
-      onConfirmed: (day, time) {
-        setState(() {
-          _selectedDay = day;
-          _selectedDate = BookingAvailabilityService.formatShortDate(day);
-          _selectedTime = time;
-        });
-      },
-    );
-  }
-
-  Future<void> _handleConfirm() async {
-    setState(() => _isBooking = true);
-
-    await BookingAvailabilityService.instance.recordBooking(
-      garageId: _garage.id,
-      garageName: _garage.name,
-      serviceType: FirebaseConstants.serviceScannerDiagnosis,
-      day: _selectedDay,
-      timeSlot: _selectedTime,
-      price: _garage.price,
-      notes: 'OEM PIWIS Computer Diagnostic & Multi-Point Inspection',
-    );
-
-    if (!mounted) return;
-    setState(() => _isBooking = false);
-
-    showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.surfaceContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppColors.primaryOrange, width: 1.5),
-          ),
-          title: Row(
-            children: const [
-              Icon(Icons.bolt, color: AppColors.primaryOrange, size: 26),
-              SizedBox(width: 10),
-              Text(
-                'Diagnostic Scan Confirmed',
-                style: TextStyle(
-                  color: AppColors.onSurface,
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'High-frequency telemetry analysis reserved for ${_vehicle.displayName}.',
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    _diagRow('Facility', _garage.name),
-                    const SizedBox(height: 6),
-                    _diagRow('Appointment', '$_selectedDate at $_selectedTime'),
-                    const SizedBox(height: 6),
-                    _diagRow('Inspection Fee', '${_garage.price.toStringAsFixed(0)} DZD'),
-                    const SizedBox(height: 6),
-                    _diagRow('Telemetry Bay', 'Bay #2 Reserved'),
-                    const SizedBox(height: 6),
-                    _diagRow('Protocol ID', 'PIWIS-SCAN-992-811'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryOrange,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pop(context);
-              },
-              child: const Text('VIEW STATUS'),
-            ),
-          ],
-        ),
-      );
-  }
-
-  Widget _diagRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
-    );
   }
 
   @override
@@ -629,214 +487,90 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
             ),
             const SizedBox(height: 14),
 
-            // Appointment Schedule Section
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Appointment Schedule',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                InkWell(
-                  onTap: _openSchedulePicker,
-                  child: Row(
-                    children: const [
-                      Icon(Icons.edit_calendar,
-                          color: AppColors.primaryOrange, size: 14),
-                      SizedBox(width: 4),
+            // Walk-In Diagnostic Notice (No Advance Booking)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.primaryOrange.withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.directions_car_rounded, color: AppColors.primaryOrange, size: 18),
+                      SizedBox(width: 8),
                       Text(
-                        'Modify',
-                        style: TextStyle(
-                          color: AppColors.primaryOrange,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        'WALK-IN DIAGNOSTIC SERVICE',
+                        style: TextStyle(color: AppColors.primaryOrange, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
                       ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  const Text(
+                    'No advance reservation needed. Drive directly to this garage during operating hours for your on-site OBD-II / PIWIS scan.',
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5, height: 1.4),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, color: AppColors.textMuted, size: 15),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(_garage.address, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600))),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.access_time_rounded, color: AppColors.textMuted, size: 15),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text('Walk-In Hours: Mon - Sat • 8:00 AM - 6:00 PM', style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-
-            // Date & Time Cards
+            const SizedBox(height: 20),
             Row(
               children: [
-                // Date card
                 Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: _openSchedulePicker,
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainer,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.borderSlate.withValues(alpha: 0.4),
-                        ),
+                  child: SizedBox(
+                    height: 50,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: AppColors.surfaceContainer,
+                        side: BorderSide(color: AppColors.borderSlate.withValues(alpha: 0.6)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: const [
-                              Text(
-                                'DATE',
-                                style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.6,
-                                ),
-                              ),
-                              Icon(Icons.calendar_today,
-                                  color: AppColors.primaryOrange, size: 14),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _selectedDate,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'This week',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 10,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            height: 2,
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryOrange,
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                          ),
-                        ],
-                      ),
+                      icon: const Icon(Icons.phone, color: Colors.white, size: 18),
+                      label: const Text('Call Garage', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Calling ...')));
+                      },
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
-
-                // Time card
                 Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: _openSchedulePicker,
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceContainer,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.borderSlate.withValues(alpha: 0.4),
-                        ),
+                  child: SizedBox(
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryOrange,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: const [
-                              Text(
-                                'TIME',
-                                style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.6,
-                                ),
-                              ),
-                              Icon(Icons.schedule,
-                                  color: AppColors.primaryOrange, size: 14),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _selectedTime,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Bay #2 Reserved',
-                            style: TextStyle(
-                              color: AppColors.primaryOrange,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            height: 2,
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryOrange,
-                              borderRadius: BorderRadius.circular(1),
-                            ),
-                          ),
-                        ],
-                      ),
+                      icon: const Icon(Icons.directions_rounded, size: 18),
+                      label: const Text('Get Directions', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Navigate to : ')));
+                      },
                     ),
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 20),
-
-            // Confirm Inspection Booking CTA
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryOrange,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  elevation: 6,
-                  shadowColor: AppColors.primaryOrange.withValues(alpha: 0.5),
-                ),
-                icon: isBooking
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.bolt, size: 20),
-                label: Text(
-                  _isBooking
-                      ? 'LOCKING TELEMETRY...'
-                      : 'Confirm Inspection Booking • ${_garage.price.toStringAsFixed(0)} DZD',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                onPressed: _isBooking ? null : _handleConfirm,
-              ),
             ),
             const SizedBox(height: 10),
 
@@ -894,6 +628,5 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
     );
   }
 
-  bool get isBooking => _isBooking;
 }
 
