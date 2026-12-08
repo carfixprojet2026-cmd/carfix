@@ -26,10 +26,11 @@ class ShopInventoryService {
 
   /// Live stream of parts actively listed & priced by this shop
   Stream<List<ShopPartListingModel>> getShopListingsStream({
-    String shopId = PartsShopService.defaultShopId,
+    String? shopId,
   }) {
+    final resolvedShopId = shopId ?? PartsShopService.currentShopId;
     return _inventoryCol
-        .where('shop_id', isEqualTo: shopId)
+        .where('shop_id', isEqualTo: resolvedShopId)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs
@@ -42,14 +43,15 @@ class ShopInventoryService {
 
   /// Link an existing Admin master part to this shop with a custom retail price
   Future<void> linkMasterPart({
-    String shopId = PartsShopService.defaultShopId,
+    String? shopId,
     required SparePartModel masterPart,
     required double retailPrice,
     bool isSpecialOrder = false,
   }) async {
+    final resolvedShopId = shopId ?? PartsShopService.currentShopId;
     // Prevent duplicate linking of the same master part for this shop
     final existing = await _inventoryCol
-        .where('shop_id', isEqualTo: shopId)
+        .where('shop_id', isEqualTo: resolvedShopId)
         .where('master_part_id', isEqualTo: masterPart.id)
         .limit(1)
         .get();
@@ -66,7 +68,7 @@ class ShopInventoryService {
 
     final listing = ShopPartListingModel(
       id: '',
-      shopId: shopId,
+      shopId: resolvedShopId,
       masterPartId: masterPart.id,
       partName: masterPart.partName,
       partNumber: masterPart.partNumber,

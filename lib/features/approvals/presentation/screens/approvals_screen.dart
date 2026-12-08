@@ -401,7 +401,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  app.address,
+                  app.address.isNotEmpty ? app.address : 'Address not provided',
                   style: const TextStyle(color: AppColors.onSurface, fontSize: 12),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -415,7 +415,9 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${app.contactPerson} â€¢ ${app.phone}',
+                  app.contactPerson.isNotEmpty
+                      ? '${app.contactPerson} • ${app.phone}'
+                      : (app.phone.isNotEmpty ? app.phone : 'No contact info'),
                   style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -429,7 +431,9 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  app.specsSummary,
+                  app.specsSummary.isNotEmpty
+                      ? app.specsSummary
+                      : 'Verified CarFix Partner',
                   style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -438,53 +442,119 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Action Cluster (Accept & Deny)
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryOrange,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+          // Action Cluster (varies by status)
+          if (app.status == 'pending')
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryOrange,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      elevation: 3,
+                      shadowColor: AppColors.primaryOrange.withValues(alpha: 0.4),
+                    ),
+                    icon: const Icon(Icons.check, size: 16),
+                    label: Text(
+                      isGarage ? 'Accept Garage' : 'Accept Shop',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                    ),
+                    onPressed: () async {
+                      await _service.updateApplicationStatus(app.id, 'approved');
+                      _showFeedbackToast('${app.name} approved and activated', isSuccess: true);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    elevation: 3,
-                    shadowColor: AppColors.primaryOrange.withValues(alpha: 0.4),
+                    side: const BorderSide(color: AppColors.borderSlate),
                   ),
-                  icon: const Icon(Icons.check, size: 16),
-                  label: Text(
-                    isGarage ? 'Accept Garage' : 'Accept Shop',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                  icon: const Icon(Icons.close, color: AppColors.error, size: 16),
+                  label: const Text(
+                    'Deny',
+                    style: TextStyle(color: AppColors.onSurface, fontSize: 12.5),
                   ),
                   onPressed: () async {
-                    await _service.updateApplicationStatus(app.id, 'approved');
-                    _showFeedbackToast('${app.name} approved and activated', isSuccess: true);
+                    await _service.updateApplicationStatus(app.id, 'rejected');
+                    _showFeedbackToast('${app.name} application declined', isSuccess: false);
                   },
                 ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (app.status == 'approved'
+                            ? AppColors.accentEmerald
+                            : AppColors.error)
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                  side: const BorderSide(color: AppColors.borderSlate),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        app.status == 'approved'
+                            ? Icons.verified
+                            : Icons.cancel_outlined,
+                        size: 14,
+                        color: app.status == 'approved'
+                            ? AppColors.accentEmerald
+                            : AppColors.error,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        app.status == 'approved' ? 'Approved' : 'Rejected',
+                        style: TextStyle(
+                          color: app.status == 'approved'
+                              ? AppColors.accentEmerald
+                              : AppColors.error,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                icon: const Icon(Icons.close, color: AppColors.error, size: 16),
-                label: const Text(
-                  'Deny',
-                  style: TextStyle(color: AppColors.onSurface, fontSize: 12.5),
+                const Spacer(),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    side: const BorderSide(color: AppColors.borderSlate),
+                  ),
+                  onPressed: () async {
+                    final next =
+                        app.status == 'approved' ? 'rejected' : 'approved';
+                    await _service.updateApplicationStatus(app.id, next);
+                    _showFeedbackToast(
+                      next == 'approved'
+                          ? '${app.name} approved'
+                          : '${app.name} revoked',
+                      isSuccess: next == 'approved',
+                    );
+                  },
+                  child: Text(
+                    app.status == 'approved' ? 'Revoke' : 'Re-approve',
+                    style: const TextStyle(color: AppColors.onSurface, fontSize: 12),
+                  ),
                 ),
-                onPressed: () async {
-                  await _service.updateApplicationStatus(app.id, 'rejected');
-                  _showFeedbackToast('${app.name} application declined', isSuccess: false);
-                },
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );

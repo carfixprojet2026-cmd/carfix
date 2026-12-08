@@ -1,49 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/features/parts_shop/data/services/part_holds_service.dart';
 import 'package:carfix/features/parts_shop/presentation/screens/my_parts_screen.dart';
 import 'package:carfix/features/parts_shop/presentation/screens/parts_shop_settings_screen.dart';
+import 'package:carfix/features/parts_shop/presentation/screens/pickups_screen.dart';
+import 'package:carfix/features/parts_shop/presentation/screens/requests_screen.dart';
 
 class PartsShopBottomNav extends StatelessWidget {
   final int currentIndex;
-  final int pendingRequestsCount;
+  final int? pendingRequestsCount;
   final ValueChanged<int>? onTabSelected;
 
   const PartsShopBottomNav({
     super.key,
     required this.currentIndex,
-    this.pendingRequestsCount = 3,
+    this.pendingRequestsCount,
     this.onTabSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.95),
-        border: Border(
-          top: BorderSide(color: AppColors.borderSlate.withValues(alpha: 0.6)),
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildItem(context, 0, Icons.shopping_bag_outlined, 'Pickups'),
-              _buildItem(
-                context,
-                1,
-                Icons.assignment_turned_in_outlined,
-                'Requests',
-                badgeCount: pendingRequestsCount,
-              ),
-              _buildItem(context, 2, Icons.inventory_2_outlined, 'My Parts'),
-              _buildItem(context, 3, Icons.storefront, 'Settings'),
-            ],
+    return StreamBuilder<int>(
+      stream: PartHoldsService().getPendingCountStream(),
+      initialData: pendingRequestsCount ?? 0,
+      builder: (context, snapshot) {
+        final liveCount = snapshot.hasData
+            ? snapshot.data!
+            : (pendingRequestsCount ?? 0);
+
+        return Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface.withValues(alpha: 0.95),
+            border: Border(
+              top: BorderSide(
+                  color: AppColors.borderSlate.withValues(alpha: 0.6)),
+            ),
           ),
-        ),
-      ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildItem(
+                      context, 0, Icons.shopping_bag_outlined, 'Pickups'),
+                  _buildItem(
+                    context,
+                    1,
+                    Icons.assignment_turned_in_outlined,
+                    'Requests',
+                    badgeCount: liveCount,
+                  ),
+                  _buildItem(
+                      context, 2, Icons.inventory_2_outlined, 'My Parts'),
+                  _buildItem(context, 3, Icons.storefront, 'Settings'),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -63,20 +79,22 @@ class PartsShopBottomNav extends StatelessWidget {
           if (index == currentIndex) return;
           if (onTabSelected != null) {
             onTabSelected!(index);
+          } else if (index == 0) {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const PickupsScreen()),
+            );
+          } else if (index == 1) {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const RequestsScreen()),
+            );
           } else if (index == 2) {
             Navigator.of(context).pushReplacement(
               MaterialPageRoute(builder: (_) => const MyPartsScreen()),
             );
           } else if (index == 3) {
             Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const PartsShopSettingsScreen()),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('$label page is coming next!'),
-                duration: const Duration(seconds: 2),
-              ),
+              MaterialPageRoute(
+                  builder: (_) => const PartsShopSettingsScreen()),
             );
           }
         },

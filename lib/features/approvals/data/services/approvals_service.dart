@@ -21,10 +21,27 @@ class ApprovalsService {
   }
 
   Future<void> updateApplicationStatus(String id, String newStatus) async {
+    final now = Timestamp.now();
     await _approvalsCol.doc(id).update({
       'status': newStatus,
-      'updated_at': Timestamp.now(),
+      'updated_at': now,
     });
+
+    // Also sync the approval status to the corresponding user document
+    // so the partner can log in immediately.
+    final appDoc = await _approvalsCol.doc(id).get();
+    final appData = appDoc.data() as Map<String, dynamic>?;
+    final userId = (appData?['user_id'] as String?) ?? id;
+
+    final userRef = _firestore.collection('users').doc(userId);
+    final userSnap = await userRef.get();
+    if (userSnap.exists) {
+      await userRef.update({
+        'status': newStatus,
+        'is_active': newStatus == 'approved',
+        'updated_at': now,
+      });
+    }
   }
 
   Future<void> seedInitialApplicationsIfEmpty() async {

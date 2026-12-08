@@ -3,9 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../dashboard/presentation/screens/dashboard_screen.dart';
-import '../../../client/presentation/screens/client_home_shell.dart';
-import '../../../parts_shop/presentation/screens/parts_shop_settings_screen.dart';
-import '../../../garages/presentation/screens/garages_home_shell.dart';
 import 'login_screen.dart';
 
 class PendingApprovalScreen extends StatefulWidget {
@@ -72,21 +69,8 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
               content: Text('Congratulations! Your account has been approved by admin.'),
             ),
           );
-          final nr = widget.role.trim().toLowerCase();
-          Widget target;
-          if (nr == FirebaseConstants.roleAdmin) {
-            target = const DashboardScreen();
-          } else if (nr == FirebaseConstants.roleSparePartsDealer) {
-            target = const PartsShopSettingsScreen();
-          } else if (nr == FirebaseConstants.roleScannerGarage || nr.contains('scanner')) {
-            target = const GaragesHomeShell(isScannerMode: true);
-          } else if (nr == FirebaseConstants.roleOilChangeGarage || nr.contains('garage') || nr.contains('oil')) {
-            target = const GaragesHomeShell();
-          } else {
-            target = const ClientHomeShell();
-          }
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => target),
+            MaterialPageRoute(builder: (_) => const DashboardScreen()),
           );
           return;
         } else if (status == 'rejected') {
