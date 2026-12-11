@@ -39,14 +39,29 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
     return _scanNotesControllers.putIfAbsent(id, () => TextEditingController());
   }
 
-  String _formatHeaderDate(DateTime? date) {
-    if (date == null) return 'Today, Oct 24';
-    final now = DateTime.now();
-    if (date.year == now.year && date.month == now.month && date.day == now.day) {
-      return 'Today, ${_months[date.month - 1]} ${date.day}';
-    }
-    return '${_months[date.month - 1]} ${date.day}, ${date.year}';
+ String _formatHeaderDate(DateTime? date) {
+  final now = DateTime.now();
+  final todayStart = DateTime(now.year, now.month, now.day);
+  final yesterdayStart = DateTime(now.year, now.month, now.day - 1);
+  final tomorrowStart = DateTime(now.year, now.month, now.day + 1);
+
+  final target = date == null ? todayStart : date.toLocal();
+  final targetDay = DateTime(target.year, target.month, target.day);
+
+  final monthName = _months[target.month - 1];
+  final monthDay = '$monthName ${target.day}';
+
+  if (targetDay == todayStart) {
+    return 'Today, $monthDay';
   }
+  if (targetDay == yesterdayStart) {
+    return 'Yesterday, $monthDay';
+  }
+  if (targetDay == tomorrowStart) {
+    return 'Tomorrow, $monthDay';
+  }
+  return '$monthDay, ${target.year}';
+}
 
   bool _matchesSelectedDate(GarageAppointmentModel apt) {
     if (_selectedDate == null) return true;
@@ -362,49 +377,58 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: [
-                        ChoiceChip(
-                          label: Text(
-                            '${_months[focusedDay.month - 1]} ${focusedDay.day} (${forDate.length})',
-                          ),
-                          selected: !showAllUpcoming,
-                          onSelected: (_) =>
-                              setModalState(() => showAllUpcoming = false),
-                          selectedColor: AppColors.primaryOrange,
-                          backgroundColor: AppColors.surfaceContainer,
-                          labelStyle: TextStyle(
-                            color: !showAllUpcoming
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                ChoiceChip(
+                                  label: Text(
+                                    '${_months[focusedDay.month - 1]} ${focusedDay.day} (${forDate.length})',
+                                  ),
+                                  selected: !showAllUpcoming,
+                                  onSelected: (_) =>
+                                      setModalState(() => showAllUpcoming = false),
+                                  selectedColor: AppColors.primaryOrange,
+                                  backgroundColor: AppColors.surfaceContainer,
+                                  labelStyle: TextStyle(
+                                    color: !showAllUpcoming
+                                        ? Colors.white
+                                        : AppColors.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                ChoiceChip(
+                                  label: Text(
+                                    'All Future Months (${allUpcoming.length})',
+                                  ),
+                                  selected: showAllUpcoming,
+                                  onSelected: (_) =>
+                                      setModalState(() => showAllUpcoming = true),
+                                  selectedColor: AppColors.primaryOrange,
+                                  backgroundColor: AppColors.surfaceContainer,
+                                  labelStyle: TextStyle(
+                                    color: showAllUpcoming
+                                        ? Colors.white
+                                        : AppColors.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: Text(
-                            'All Future Months (${allUpcoming.length})',
-                          ),
-                          selected: showAllUpcoming,
-                          onSelected: (_) =>
-                              setModalState(() => showAllUpcoming = true),
-                          selectedColor: AppColors.primaryOrange,
-                          backgroundColor: AppColors.surfaceContainer,
-                          labelStyle: TextStyle(
-                            color: showAllUpcoming
-                                ? Colors.white
-                                : AppColors.textSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const Spacer(),
                         TextButton(
                           onPressed: () {
                             setState(() => _selectedDate = focusedDay);
                             Navigator.pop(ctx);
                           },
                           child: const Text(
-                            'Filter Page',
+                            'Filter',
                             style: TextStyle(
                               color: AppColors.primaryOrange,
                               fontWeight: FontWeight.w800,
