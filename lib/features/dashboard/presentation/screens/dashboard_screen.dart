@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
-import 'package:carfix/core/widgets/admin_profile_dialog.dart';
+import 'package:carfix/features/client/presentation/screens/client_profile_screen.dart';
 import 'package:carfix/features/approvals/presentation/screens/approvals_screen.dart';
 import 'package:carfix/features/oils_catalog/presentation/screens/oils_catalog_screen.dart';
 import 'package:carfix/features/parts_catalog/presentation/screens/parts_catalog_screen.dart';
 import 'package:carfix/features/oils_catalog/data/services/oils_catalog_service.dart';
 import 'package:carfix/features/oils_catalog/presentation/widgets/add_brand_dialog.dart';
 import 'package:carfix/features/dashboard/data/services/dashboard_service.dart';
-import 'package:carfix/features/client/presentation/screens/client_home_shell.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -347,25 +346,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(height: 14),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: const LinearProgressIndicator(
-                          value: 0.94,
+                        child: LinearProgressIndicator(
+                          value: (stats.partHoldsFulfillmentPercent / 100.0)
+                              .clamp(0.0, 1.0),
                           minHeight: 6,
                           backgroundColor: AppColors.surfaceContainerHigh,
-                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.textSecondary),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.primaryOrange),
                         ),
                       ),
                       const SizedBox(height: 10),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: const [
-                          Text(
+                        children: [
+                          const Text(
                             'Fulfillment efficiency',
                             style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
                           ),
                           Text(
-                            '94%',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
+                            '${stats.partHoldsFulfillmentPercent}%',
+                            style: const TextStyle(
+                              color: AppColors.primaryOrange,
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,
                             ),
@@ -759,20 +760,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.directions_car,
-              color: AppColors.primaryOrange, size: 20),
-          tooltip: 'Switch to Client / Driver Portal',
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ClientHomeShell()),
-            );
-          },
-        ),
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
           child: InkWell(
-            onTap: () => AdminProfileDialog.show(context),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ClientProfileScreen(),
+                ),
+              );
+            },
             borderRadius: BorderRadius.circular(16),
             child: Container(
               width: 32,

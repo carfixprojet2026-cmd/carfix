@@ -6,6 +6,7 @@ class GarageProfileModel {
   final String garageType; // 'oil_and_scanner' | 'oil_change' | 'scanner'
   final String phone;
   final String address;
+  final String landmark;
   final String operatingHours;
   final int activeBays;
   final bool isOnline;
@@ -22,6 +23,7 @@ class GarageProfileModel {
     required this.garageType,
     required this.phone,
     required this.address,
+    this.landmark = '',
     required this.operatingHours,
     required this.activeBays,
     required this.isOnline,
@@ -35,19 +37,20 @@ class GarageProfileModel {
 
   factory GarageProfileModel.defaultProfile() {
     return const GarageProfileModel(
-      id: 'garage_apex_demo',
-      garageName: 'Apex Precision Autocare',
-      garageType: 'oil_and_scanner',
-      phone: '+1 (310) 555-0192',
-      address: '9450 Wilshire Blvd, Beverly Hills, CA 90212',
+      id: '',
+      garageName: '',
+      garageType: 'oil_change',
+      phone: '',
+      address: '',
+      landmark: '',
       operatingHours: 'Mon - Sat: 8:00 AM - 6:00 PM',
-      activeBays: 4,
+      activeBays: 2,
       isOnline: true,
       instantBooking: true,
       smsAlerts: true,
-      maxDailyCapacity: 12,
-      email: 'apex.autocare@example.com',
-      scannerDiagnosticRate: 65.0,
+      maxDailyCapacity: 10,
+      email: '',
+      scannerDiagnosticRate: 0.0,
     );
   }
 
@@ -58,6 +61,7 @@ class GarageProfileModel {
       FirebaseConstants.fieldGarageType: garageType,
       FirebaseConstants.fieldPhoneNumber: phone,
       FirebaseConstants.fieldAddress: address,
+      'landmark': landmark,
       FirebaseConstants.fieldOpeningHours: operatingHours,
       'active_bays': activeBays,
       FirebaseConstants.fieldIsActive: isOnline,
@@ -73,25 +77,23 @@ class GarageProfileModel {
   factory GarageProfileModel.fromMap(Map<String, dynamic> map, String docId) {
     return GarageProfileModel(
       id: docId,
-      garageName: map[FirebaseConstants.fieldGarageName] as String? ??
-          'Apex Precision Autocare',
+      garageName: map[FirebaseConstants.fieldGarageName] as String? ?? '',
       garageType: map[FirebaseConstants.fieldGarageType] as String? ??
-          'oil_and_scanner',
-      phone: map[FirebaseConstants.fieldPhoneNumber] as String? ??
-          '+1 (310) 555-0192',
-      address: map[FirebaseConstants.fieldAddress] as String? ??
-          '9450 Wilshire Blvd, Beverly Hills, CA 90212',
+          'oil_change',
+      phone: map[FirebaseConstants.fieldPhoneNumber] as String? ?? '',
+      address: map[FirebaseConstants.fieldAddress] as String? ?? '',
+      landmark:
+          map['landmark'] as String? ?? map['simple_address'] as String? ?? '',
       operatingHours: map[FirebaseConstants.fieldOpeningHours] as String? ??
           'Mon - Sat: 8:00 AM - 6:00 PM',
-      activeBays: (map['active_bays'] as num?)?.toInt() ?? 4,
+      activeBays: (map['active_bays'] as num?)?.toInt() ?? 2,
       isOnline: map[FirebaseConstants.fieldIsActive] as bool? ?? true,
       instantBooking: map['instant_booking'] as bool? ?? true,
       smsAlerts: map['sms_alerts'] as bool? ?? true,
-      maxDailyCapacity: (map['max_daily_capacity'] as num?)?.toInt() ?? 12,
-      email: map[FirebaseConstants.fieldEmail] as String? ??
-          'apex.autocare@example.com',
+      maxDailyCapacity: (map['max_daily_capacity'] as num?)?.toInt() ?? 10,
+      email: map[FirebaseConstants.fieldEmail] as String? ?? '',
       scannerDiagnosticRate:
-          (map['scanner_diagnostic_rate'] as num?)?.toDouble() ?? 65.0,
+          (map['scanner_diagnostic_rate'] as num?)?.toDouble() ?? 0.0,
       logoUrl: map[FirebaseConstants.fieldImageUrl] as String?,
     );
   }
@@ -102,6 +104,7 @@ class GarageProfileModel {
     String? garageType,
     String? phone,
     String? address,
+    String? landmark,
     String? operatingHours,
     int? activeBays,
     bool? isOnline,
@@ -118,6 +121,7 @@ class GarageProfileModel {
       garageType: garageType ?? this.garageType,
       phone: phone ?? this.phone,
       address: address ?? this.address,
+      landmark: landmark ?? this.landmark,
       operatingHours: operatingHours ?? this.operatingHours,
       activeBays: activeBays ?? this.activeBays,
       isOnline: isOnline ?? this.isOnline,
@@ -137,13 +141,16 @@ class GarageAppointmentModel {
   final String customerName;
   final String customerPhone;
   final String vehicleName;
-  final String serviceType; // FirebaseConstants.serviceOilChange | serviceScannerDiagnosis
-  final String serviceDetail; // e.g. 'Mobil 1 FS 0W-40 Synthetic' or 'OBD-II Full System Scan'
+  final String
+      serviceType; // FirebaseConstants.serviceOilChange | serviceScannerDiagnosis
+  final String
+      serviceDetail; // e.g. 'Mobil 1 FS 0W-40 Synthetic' or 'OBD-II Full System Scan'
   final String scheduledTime; // e.g. '10:30 AM'
   final String scheduledDayLabel; // e.g. 'Today • 03:30 PM'
   final String bayLabel; // e.g. 'BAY 01'
   final double price;
-  final String status; // FirebaseConstants.statusPending | statusConfirmed | statusCompleted | statusRejected
+  final String
+      status; // FirebaseConstants.statusPending | statusConfirmed | statusCompleted | statusRejected
   final String? badgeTag; // e.g. 'VIP', 'REPEAT', 'AMG SPEC', 'SCANNER'
   final String? diagnosticNotes;
   final DateTime? scheduledDate;
@@ -165,7 +172,8 @@ class GarageAppointmentModel {
     this.scheduledDate,
   });
 
-  bool get isScanner => serviceType == FirebaseConstants.serviceScannerDiagnosis;
+  bool get isScanner =>
+      serviceType == FirebaseConstants.serviceScannerDiagnosis;
   bool get isCompleted => status == FirebaseConstants.statusCompleted;
   bool get isPending => status == FirebaseConstants.statusPending;
   bool get isUpcoming =>
@@ -364,7 +372,8 @@ class GarageScannerItemModel {
     };
   }
 
-  factory GarageScannerItemModel.fromMap(Map<String, dynamic> map, String docId) {
+  factory GarageScannerItemModel.fromMap(
+      Map<String, dynamic> map, String docId) {
     return GarageScannerItemModel(
       id: docId,
       brand: map['brand'] as String? ?? 'AUTEL',

@@ -390,6 +390,26 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                                 fontSize: 12,
                               ),
                             ),
+                            if (garage.landmark.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  const Icon(Icons.explore_outlined,
+                                      color: AppColors.primaryOrange, size: 13),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      garage.landmark,
+                                      style: const TextStyle(
+                                        color: AppColors.primaryTint,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),

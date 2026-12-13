@@ -338,6 +338,29 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
                                     ),
                                   ],
                                 ),
+                                if (shop.landmark.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.explore_outlined,
+                                          color: AppColors.primaryOrange,
+                                          size: 13),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          shop.landmark,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.primaryTint,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                                 const SizedBox(height: 3),
                                 Row(
                                   children: [

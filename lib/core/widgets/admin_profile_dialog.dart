@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/user_session.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/client/presentation/screens/client_profile_screen.dart';
 
 class AdminProfileDialog extends StatelessWidget {
   const AdminProfileDialog({super.key});
@@ -118,6 +119,67 @@ class AdminProfileDialog extends StatelessWidget {
             const Divider(color: AppColors.borderSlate),
             const SizedBox(height: 12),
 
+            // Open Full Account Profile Page
+            InkWell(
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ClientProfileScreen(),
+                  ),
+                );
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                      color: AppColors.borderSlate.withValues(alpha: 0.5)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.person_outline_rounded,
+                      color: AppColors.primaryOrange,
+                      size: 20,
+                    ),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Account Profile',
+                            style: TextStyle(
+                              color: AppColors.onSurface,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Edit photo, name, phone & password',
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_forward_ios,
+                      color: AppColors.textMuted,
+                      size: 14,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
             // Theme Switcher Tile
             AnimatedBuilder(
               animation: themeController,
@@ -185,7 +247,7 @@ class AdminProfileDialog extends StatelessWidget {
                 try {
                   await FirebaseAuth.instance.signOut();
                 } catch (_) {}
-                session.clear();
+                await session.clear();
                 if (!context.mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
                   MaterialPageRoute(builder: (_) => const LoginScreen()),

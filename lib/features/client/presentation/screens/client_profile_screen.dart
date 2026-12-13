@@ -347,7 +347,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
     try {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
-    UserSession.instance.clear();
+    await UserSession.instance.clear();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -372,9 +372,9 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                   color: AppColors.textSecondary, size: 18),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            title: const Text(
-              'DRIVER PROFILE',
-              style: TextStyle(
+            title: Text(
+              session.isDriver ? 'DRIVER PROFILE' : 'ACCOUNT PROFILE',
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 15,
                 fontWeight: FontWeight.w800,

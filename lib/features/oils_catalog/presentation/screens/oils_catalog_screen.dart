@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/widgets/admin_profile_dialog.dart';
+import '../../../client/presentation/screens/client_profile_screen.dart';
 import 'package:carfix/features/approvals/presentation/screens/approvals_screen.dart';
 import 'package:carfix/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:carfix/features/parts_catalog/presentation/screens/parts_catalog_screen.dart';
@@ -359,7 +359,13 @@ class _OilsCatalogScreenState extends State<OilsCatalogScreen> {
       ),
       actions: [
         InkWell(
-          onTap: () => AdminProfileDialog.show(context),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const ClientProfileScreen(),
+              ),
+            );
+          },
           borderRadius: BorderRadius.circular(16),
           child: Container(
             margin: const EdgeInsets.only(right: 16),

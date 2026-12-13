@@ -5,6 +5,7 @@ class PartsShopModel {
   final String shopName;
   final String phone;
   final String address;
+  final String landmark;
   final String operatingHours;
   final int holdShelfBays;
   final bool isOnline;
@@ -22,6 +23,7 @@ class PartsShopModel {
     required this.shopName,
     required this.phone,
     required this.address,
+    this.landmark = '',
     required this.operatingHours,
     this.holdShelfBays = 8,
     this.isOnline = true,
@@ -37,18 +39,19 @@ class PartsShopModel {
 
   factory PartsShopModel.defaultSeed() {
     return PartsShopModel(
-      id: 'motorwerks_default',
-      shopName: 'MotorWerks Performance Parts',
-      phone: '+1 (213) 555-8831',
-      address: '1420 Olympic Blvd, Los Angeles, CA 90015',
+      id: '',
+      shopName: '',
+      phone: '',
+      address: '',
+      landmark: '',
       operatingHours: 'Mon - Sat: 8:00 AM - 7:00 PM',
       holdShelfBays: 8,
       isOnline: true,
       isVerified: true,
       partnerTier: 'PARTNER PRO',
-      accountEmail: 'contact@motorwerks.example.com',
-      portalPassword: 'dealer',
-      pendingRequestsCount: 3,
+      accountEmail: '',
+      portalPassword: '',
+      pendingRequestsCount: 0,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
@@ -58,18 +61,19 @@ class PartsShopModel {
     final data = (doc.data() as Map<String, dynamic>?) ?? {};
     return PartsShopModel(
       id: doc.id,
-      shopName: data['shop_name'] as String? ?? 'MotorWerks Performance Parts',
-      phone: data['phone'] as String? ?? '+1 (213) 555-8831',
-      address: data['address'] as String? ?? '1420 Olympic Blvd, Los Angeles, CA 90015',
+      shopName: data['shop_name'] as String? ?? '',
+      phone: data['phone'] as String? ?? '',
+      address: data['address'] as String? ?? '',
+      landmark: data['landmark'] as String? ?? '',
       operatingHours: data['operating_hours'] as String? ?? 'Mon - Sat: 8:00 AM - 7:00 PM',
       holdShelfBays: (data['hold_shelf_bays'] as num?)?.toInt() ?? 8,
       isOnline: data['is_online'] as bool? ?? true,
       isVerified: data['is_verified'] as bool? ?? true,
       partnerTier: data['partner_tier'] as String? ?? 'PARTNER PRO',
-      accountEmail: data['account_email'] as String? ?? 'contact@motorwerks.example.com',
-      portalPassword: data['portal_password'] as String? ?? 'dealer',
+      accountEmail: data['account_email'] as String? ?? '',
+      portalPassword: data['portal_password'] as String? ?? '',
       logoUrl: data['logo_url'] as String?,
-      pendingRequestsCount: (data['pending_requests_count'] as num?)?.toInt() ?? 3,
+      pendingRequestsCount: (data['pending_requests_count'] as num?)?.toInt() ?? 0,
       updatedAt: data['updated_at'] is Timestamp
           ? (data['updated_at'] as Timestamp).toDate()
           : null,

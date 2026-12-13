@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/firebase_constants.dart';
+import 'push_notification_service.dart';
 
 class UserVehicle {
   final String id;
@@ -68,6 +70,27 @@ class UserSession extends ChangeNotifier {
   Map<String, dynamic>? userData;
 
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSub;
+
+  static const _prefUserId = 'carfix_session_user_id';
+  static const _prefEmail = 'carfix_session_email';
+  static const _prefFullName = 'carfix_session_full_name';
+  static const _prefRole = 'carfix_session_role';
+  static const _prefPhone = 'carfix_session_phone';
+  static const _prefWilaya = 'carfix_session_wilaya';
+  static const _prefAvatarUrl = 'carfix_session_avatar_url';
+
+  /// Deterministic password hash for verifying credentials when Firebase Auth
+  /// Email/Password provider is unavailable.
+  static String hashPassword(String password) {
+    var h1 = 0x811c9dc5;
+    var h2 = 5381;
+    for (final code in password.codeUnits) {
+      h1 ^= code;
+      h1 = (h1 * 0x01000193) & 0xFFFFFFFF;
+      h2 = ((h2 << 5) + h2 + code) & 0xFFFFFFFF;
+    }
+    return '${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}';
+  }
 
   bool get isLoggedIn => userId != null || email != null;
   bool get hasVehicles => vehicles.isNotEmpty;
@@ -169,6 +192,51 @@ class UserSession extends ChangeNotifier {
     }
 
     notifyListeners();
+    unawaited(_persistSession());
+    unawaited(PushNotificationService.instance.registerForCurrentUser());
+  }
+
+  Future<void> _persistSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (userId == null || userId!.isEmpty) return;
+      await prefs.setString(_prefUserId, userId!);
+      await prefs.setString(_prefEmail, email ?? '');
+      await prefs.setString(_prefFullName, fullName ?? '');
+      await prefs.setString(_prefRole, role ?? FirebaseConstants.roleClient);
+      await prefs.setString(_prefPhone, phone ?? '');
+      await prefs.setString(_prefWilaya, wilaya ?? '');
+      await prefs.setString(_prefAvatarUrl, avatarUrl ?? '');
+    } catch (e) {
+      debugPrint('Session persist note: $e');
+    }
+  }
+
+  /// Restores the last signed-in session from local storage if present.
+  Future<bool> restorePersistedSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedId = prefs.getString(_prefUserId);
+      if (savedId == null || savedId.isEmpty) return false;
+      userId = savedId;
+      email = prefs.getString(_prefEmail);
+      fullName = prefs.getString(_prefFullName);
+      role = prefs.getString(_prefRole) ?? FirebaseConstants.roleClient;
+      phone = prefs.getString(_prefPhone);
+      final savedWilaya = prefs.getString(_prefWilaya);
+      wilaya = (savedWilaya != null && savedWilaya.isNotEmpty)
+          ? savedWilaya
+          : null;
+      final savedAvatar = prefs.getString(_prefAvatarUrl);
+      avatarUrl = (savedAvatar != null && savedAvatar.isNotEmpty)
+          ? savedAvatar
+          : null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Session restore note: $e');
+      return false;
+    }
   }
 
   /// Subscribes to real-time updates on `users/{uid}` in Firestore.
@@ -338,7 +406,8 @@ class UserSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clear() {
+  Future<void> clear() async {
+    await PushNotificationService.instance.unregisterCurrentUser();
     stopListening();
     userId = null;
     email = null;
@@ -351,5 +420,17 @@ class UserSession extends ChangeNotifier {
     selectedVehicleIndex = 0;
     userData = null;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefUserId);
+      await prefs.remove(_prefEmail);
+      await prefs.remove(_prefFullName);
+      await prefs.remove(_prefRole);
+      await prefs.remove(_prefPhone);
+      await prefs.remove(_prefWilaya);
+      await prefs.remove(_prefAvatarUrl);
+    } catch (e) {
+      debugPrint('Session clear note: $e');
+    }
   }
 }

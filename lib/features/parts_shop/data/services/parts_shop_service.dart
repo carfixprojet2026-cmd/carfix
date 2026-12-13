@@ -1,13 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:carfix/core/constants/firebase_constants.dart';
+import 'package:carfix/core/services/user_session.dart';
 import 'package:carfix/features/parts_shop/data/models/parts_shop_model.dart';
 
 class PartsShopService {
   static const String defaultShopId = 'motorwerks_default';
 
   static String get currentShopId =>
-      FirebaseAuth.instance.currentUser?.uid ?? defaultShopId;
+      UserSession.instance.userId ??
+      FirebaseAuth.instance.currentUser?.uid ??
+      defaultShopId;
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -21,16 +24,21 @@ class PartsShopService {
         if (resolvedId == defaultShopId) {
           return PartsShopModel.defaultSeed();
         }
+        final session = UserSession.instance;
         final user = FirebaseAuth.instance.currentUser;
         return PartsShopModel(
           id: resolvedId,
-          shopName: user?.displayName ?? 'My Parts Shop',
-          phone: '',
-          address: '',
-          operatingHours: 'Mon - Sat: 8:00 AM - 7:00 PM',
+          shopName: session.displayName.isNotEmpty
+              ? session.displayName
+              : (user?.displayName ?? 'My Parts Shop'),
+          phone: session.phone ?? '',
+          address: (session.userData?[FirebaseConstants.fieldAddress]
+                  as String?) ??
+              '',
+          operatingHours: 'Sat - Thu: 8:00 AM - 6:00 PM',
           holdShelfBays: 8,
           isOnline: true,
-          accountEmail: user?.email ?? '',
+          accountEmail: session.email ?? user?.email ?? '',
         );
       }
       return PartsShopModel.fromFirestore(doc);
@@ -55,6 +63,7 @@ class PartsShopService {
     required String shopName,
     required String phone,
     required String address,
+    String? landmark,
     required String operatingHours,
     required int holdShelfBays,
   }) async {
@@ -63,10 +72,20 @@ class PartsShopService {
       'shop_name': shopName,
       'phone': phone,
       'address': address,
+      if (landmark != null) 'landmark': landmark,
       'operating_hours': operatingHours,
       'hold_shelf_bays': holdShelfBays,
       'updated_at': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+    if (resolvedId != defaultShopId) {
+      await _firestore
+          .collection(FirebaseConstants.colUsers)
+          .doc(resolvedId)
+          .set({
+        FirebaseConstants.fieldAddress: address,
+        FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
   }
 
   Future<void> toggleOnlineStatus({

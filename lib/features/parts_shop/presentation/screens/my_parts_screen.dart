@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
-import 'package:carfix/core/theme/theme_controller.dart';
-import 'package:carfix/features/auth/presentation/screens/login_screen.dart';
+import 'package:carfix/features/client/presentation/screens/client_profile_screen.dart';
 import 'package:carfix/features/parts_shop/data/models/parts_shop_model.dart';
 import 'package:carfix/features/parts_shop/data/models/shop_part_listing_model.dart';
 import 'package:carfix/features/parts_shop/data/services/parts_shop_service.dart';
@@ -49,162 +48,65 @@ class _MyPartsScreenState extends State<MyPartsScreen> {
   }
 
   void _cycleFilter() {
-    setState(() {
-      if (_stockFilter == 'all') {
-        _stockFilter = 'in_stock';
-      } else if (_stockFilter == 'in_stock') {
-        _stockFilter = 'out_of_stock';
-      } else {
-        _stockFilter = 'all';
-      }
-    });
-    final label = _stockFilter == 'all'
-        ? 'Showing All Listed Parts'
-        : (_stockFilter == 'in_stock'
-            ? 'Showing In-Stock Only'
-            : 'Showing Out-of-Stock Only');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(label),
-        duration: const Duration(seconds: 1),
-      ),
-    );
-  }
-
-  void _showShopAvatarMenu(PartsShopModel shop) {
-    final themeController = ThemeController.instance;
+    const options = [
+      ('all', 'All Listed Parts', Icons.inventory_2_outlined),
+      ('in_stock', 'In-Stock Only', Icons.check_circle_outline),
+      ('out_of_stock', 'Out-of-Stock Only', Icons.remove_shopping_cart_outlined),
+    ];
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.borderSlate,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.primaryOrange.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: shop.logoUrl != null
-                        ? Image.network(
-                            shop.logoUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.storefront,
-                                    color: AppColors.primaryOrange),
-                          )
-                        : const Icon(Icons.storefront,
-                            color: AppColors.primaryOrange),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          shop.shopName,
-                          style: const TextStyle(
-                            color: AppColors.onSurface,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          shop.accountEmail,
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(color: AppColors.borderSlate),
-              AnimatedBuilder(
-                animation: themeController,
-                builder: (context, _) {
-                  final isDark = themeController.isDarkMode;
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      isDark
-                          ? Icons.dark_mode_outlined
-                          : Icons.light_mode_outlined,
-                      color: AppColors.primaryOrange,
-                    ),
-                    title: Text(
-                      isDark ? 'Dark Obsidian Theme' : 'Light Precision Theme',
-                      style: const TextStyle(
-                        color: AppColors.onSurface,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    trailing: Switch(
-                      value: isDark,
-                      activeThumbColor: AppColors.primaryOrange,
-                      activeTrackColor:
-                          AppColors.primaryOrange.withValues(alpha: 0.3),
-                      onChanged: (val) => themeController.setDarkMode(val),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    side: BorderSide(
-                        color: AppColors.error.withValues(alpha: 0.4)),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      (route) => false,
-                    );
-                  },
-                  icon: const Icon(Icons.logout,
-                      color: AppColors.error, size: 18),
-                  label: const Text(
-                    'Log Out from Parts Portal',
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Filter Parts',
                     style: TextStyle(
-                        color: AppColors.error, fontWeight: FontWeight.bold),
+                      color: AppColors.onSurface,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
+              ...options.map((opt) {
+                final selected = _stockFilter == opt.$1;
+                return ListTile(
+                  leading: Icon(
+                    opt.$3,
+                    color: selected
+                        ? AppColors.primaryOrange
+                        : AppColors.textSecondary,
+                  ),
+                  title: Text(
+                    opt.$2,
+                    style: TextStyle(
+                      color: selected
+                          ? AppColors.primaryOrange
+                          : AppColors.onSurface,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                  trailing: selected
+                      ? const Icon(Icons.check, color: AppColors.primaryOrange)
+                      : null,
+                  onTap: () {
+                    setState(() => _stockFilter = opt.$1);
+                    Navigator.of(ctx).pop();
+                  },
+                );
+              }),
             ],
           ),
         ),
@@ -1038,7 +940,13 @@ class _MyPartsScreenState extends State<MyPartsScreen> {
         Padding(
           padding: const EdgeInsets.only(right: 16.0, left: 4.0),
           child: InkWell(
-            onTap: () => _showShopAvatarMenu(shop),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ClientProfileScreen(),
+                ),
+              );
+            },
             borderRadius: BorderRadius.circular(18),
             child: Container(
               width: 34,

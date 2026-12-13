@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/constants/firebase_constants.dart';
+import '../../../../core/services/push_notification_service.dart';
 import '../../../../core/services/user_session.dart';
 import 'models/client_models.dart';
 
@@ -35,6 +37,12 @@ class BookingAvailabilityService {
 
   /// Map of `garageKey|YYYY-MM-DD` -> total booking count (for max capacity checks).
   final Map<String, int> _dailyCounts = {};
+
+  /// Per-garage max daily bookings configured in Firestore `garages/{id}.max_daily_capacity`.
+  final Map<String, int> _garageDailyCapacities = {};
+
+  int getMaxDailyCapacity(String garageId) =>
+      _garageDailyCapacities[garageId] ?? maxDailyBookings;
 
   /// Live notifier holding all active bookings sorted closest-first.
   final ValueNotifier<List<AppointmentBooking>> activeBookingsNotifier =
@@ -199,17 +207,31 @@ class BookingAvailabilityService {
     return '$hStr:$mStr ${isPm ? 'PM' : 'AM'}';
   }
 
-  /// Syncs bookings from Firestore `appointments` for the given garage.
+  /// Syncs bookings from Firestore `appointments` and `max_daily_capacity` for the given garage.
   Future<void> syncFromFirestore({
     required String garageId,
     required String garageName,
   }) async {
     try {
+      final garageDoc = await FirebaseFirestore.instance
+          .collection(FirebaseConstants.colGarages)
+          .doc(garageId)
+          .get();
+      if (garageDoc.exists) {
+        final cap = (garageDoc.data()?['max_daily_capacity'] as num?)?.toInt();
+        if (cap != null && cap > 0) {
+          _garageDailyCapacities[garageId] = cap;
+        }
+      }
+
       final snap = await FirebaseFirestore.instance
           .collection(FirebaseConstants.colAppointments)
           .where('garage_id', isEqualTo: garageId)
-          .limit(100)
+          .limit(200)
           .get();
+
+      final dayCounts = <String, int>{};
+      final daySlots = <String, Set<String>>{};
 
       for (final doc in snap.docs) {
         final data = doc.data();
@@ -228,7 +250,16 @@ class BookingAvailabilityService {
         final day = DateTime(dt.year, dt.month, dt.day);
         final slot = data['time_slot'] as String? ??
             formatHour24ToSlot(dt.hour, dt.minute);
-        _markLocal(garageId, day, {slot});
+        final k = _key(garageId, day);
+        dayCounts[k] = (dayCounts[k] ?? 0) + 1;
+        daySlots.putIfAbsent(k, () => <String>{}).add(slot);
+      }
+
+      for (final entry in daySlots.entries) {
+        _bookedSlots[entry.key] = entry.value;
+      }
+      for (final entry in dayCounts.entries) {
+        _dailyCounts[entry.key] = entry.value;
       }
     } catch (e) {
       debugPrint('Availability sync note: $e');
@@ -249,11 +280,12 @@ class BookingAvailabilityService {
     return _bookedSlots[_key(garageId, day)]?.contains(slot) ?? false;
   }
 
-  /// True when every slot is taken OR the garage reached `maxDailyBookings`.
+  /// True when every slot is taken OR the garage reached its daily capacity.
+  /// Existing bookings above a newly lowered capacity are never affected.
   bool isDayFull(String garageId, DateTime day) {
     final key = _key(garageId, day);
     final count = _dailyCounts[key] ?? 0;
-    if (count >= maxDailyBookings) return true;
+    if (count >= getMaxDailyCapacity(garageId)) return true;
     final booked = _bookedSlots[key] ?? <String>{};
     return allTimeSlots.every((s) => booked.contains(s));
   }
@@ -263,7 +295,9 @@ class BookingAvailabilityService {
     final booked = getBookedSlotsForDay(garageId, day);
     final openByHours =
         allTimeSlots.where((s) => !booked.contains(s)).length;
-    final openByCap = maxDailyBookings - (_dailyCounts[_key(garageId, day)] ?? 0);
+    final openByCap =
+        getMaxDailyCapacity(garageId) - (_dailyCounts[_key(garageId, day)] ?? 0);
+    if (openByCap <= 0) return 0;
     return openByHours < openByCap ? openByHours : openByCap;
   }
 
@@ -384,6 +418,12 @@ class BookingAvailabilityService {
         FirebaseConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
         FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
       });
+      unawaited(PushNotificationService.instance.sendPush(
+        targetUserId: garageId,
+        title: 'New Service Booking',
+        body:
+            '${session.displayName} booked ${formatShortDate(day)} at $timeSlot.',
+      ));
     } catch (e) {
       debugPrint('Appointment Firestore write note: $e');
     }

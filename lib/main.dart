@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -5,13 +6,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'core/constants/app_colors.dart';
 import 'core/constants/firebase_constants.dart';
+import 'core/services/push_notification_service.dart';
 import 'core/services/user_session.dart';
-import 'core/theme/theme_controller.dart';
 import 'features/splash/presentation/screens/splash_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/pending_approval_screen.dart';
 import 'features/client/presentation/screens/client_home_shell.dart';
 import 'features/dashboard/presentation/screens/dashboard_screen.dart';
+import 'features/garages/presentation/screens/garages_home_shell.dart';
 import 'features/parts_shop/presentation/screens/parts_shop_settings_screen.dart';
 
 void main() async {
@@ -19,6 +21,7 @@ void main() async {
 
   try {
     await Firebase.initializeApp();
+    await PushNotificationService.instance.initialize();
     debugPrint('Firebase initialized successfully for carfix-33875.');
   } catch (e) {
     debugPrint('Firebase initialization note: $e');
@@ -42,40 +45,26 @@ class CarFixApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: ThemeController.instance,
-      builder: (context, _) {
-        return MaterialApp(
-          title: 'CARfix - Precision Auto Care',
-          debugShowCheckedModeBanner: false,
-          themeMode: ThemeController.instance.themeMode,
-          theme: ThemeData(
-            brightness: Brightness.light,
-            scaffoldBackgroundColor: const Color(0xFFF4F5F7),
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primaryOrange,
-              secondary: AppColors.orangeGlow,
-              surface: Colors.white,
-            ),
-          ),
-          darkTheme: ThemeData(
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: AppColors.surface,
-            colorScheme: const ColorScheme.dark(
-              primary: AppColors.primaryOrange,
-              secondary: AppColors.orangeGlow,
-              surface: AppColors.surfaceContainer,
-            ),
-          ),
-          home: Builder(
-            builder: (context) {
-              return SplashScreen(
-                onInitialized: () => _navigateAfterSplash(context),
-              );
-            },
-          ),
-        );
-      },
+    return MaterialApp(
+      title: 'CARfix - Precision Auto Care',
+      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.dark,
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: AppColors.surface,
+        colorScheme: const ColorScheme.dark(
+          primary: AppColors.primaryOrange,
+          secondary: AppColors.orangeGlow,
+          surface: AppColors.surfaceContainer,
+        ),
+      ),
+      home: Builder(
+        builder: (context) {
+          return SplashScreen(
+            onInitialized: () => _navigateAfterSplash(context),
+          );
+        },
+      ),
     );
   }
 
@@ -83,11 +72,24 @@ class CarFixApp extends StatelessWidget {
     User? currentUser;
     try {
       currentUser = FirebaseAuth.instance.currentUser;
+      currentUser ??= await FirebaseAuth.instance
+          .authStateChanges()
+          .first
+          .timeout(const Duration(seconds: 2), onTimeout: () => null);
     } catch (_) {
       currentUser = null;
     }
 
-    if (currentUser == null) {
+    final restoredLocal = currentUser == null
+        ? await UserSession.instance.restorePersistedSession()
+        : false;
+
+    final activeUid = currentUser?.uid ??
+        (restoredLocal ? UserSession.instance.userId : null);
+    final activeEmail = currentUser?.email ??
+        (restoredLocal ? UserSession.instance.email : null);
+
+    if (activeUid == null || activeUid.isEmpty) {
       if (!context.mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -100,13 +102,13 @@ class CarFixApp extends StatelessWidget {
       final firestore = FirebaseFirestore.instance;
       var doc = await firestore
           .collection(FirebaseConstants.colUsers)
-          .doc(currentUser.uid)
+          .doc(activeUid)
           .get();
 
-      if (!doc.exists && currentUser.email != null) {
+      if (!doc.exists && activeEmail != null && activeEmail.isNotEmpty) {
         final q = await firestore
             .collection(FirebaseConstants.colUsers)
-            .where(FirebaseConstants.fieldEmail, isEqualTo: currentUser.email)
+            .where(FirebaseConstants.fieldEmail, isEqualTo: activeEmail)
             .limit(1)
             .get();
         if (q.docs.isNotEmpty) {
@@ -123,11 +125,11 @@ class CarFixApp extends StatelessWidget {
         final isActive = data[FirebaseConstants.fieldIsActive] == true;
         final status =
             data['status'] as String? ?? (isActive ? 'approved' : 'pending');
-        final email = data[FirebaseConstants.fieldEmail] as String? ??
-            currentUser.email ??
-            '';
+        final email =
+            data[FirebaseConstants.fieldEmail] as String? ?? activeEmail ?? '';
         final fullName = data[FirebaseConstants.fieldFullName] as String? ??
-            currentUser.displayName ??
+            currentUser?.displayName ??
+            UserSession.instance.fullName ??
             (email.contains('@') ? email.split('@').first : 'Driver');
         final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ?? '';
         final avatarUrl = data[FirebaseConstants.fieldAvatarUrl] as String?;
@@ -164,24 +166,16 @@ class CarFixApp extends StatelessWidget {
           userData: data,
         );
         UserSession.instance.startListeningToUserDoc(doc.id);
+        unawaited(PushNotificationService.instance.registerForCurrentUser());
 
-        Widget target;
-        if (role == FirebaseConstants.roleAdmin) {
-          target = const DashboardScreen();
-        } else if (role == FirebaseConstants.roleClient) {
-          target = const ClientHomeShell();
-        } else if (isActive || status == 'approved') {
-          target = role == FirebaseConstants.roleSparePartsDealer
-              ? const PartsShopSettingsScreen()
-              : const DashboardScreen();
-        } else {
-          target = PendingApprovalScreen(
-            userId: doc.id,
-            email: email,
-            fullName: fullName,
-            role: role,
-          );
-        }
+        final target = _screenForRole(
+          userId: doc.id,
+          email: email,
+          fullName: fullName,
+          role: role,
+          isActive: isActive,
+          status: status,
+        );
 
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => target),
@@ -192,20 +186,73 @@ class CarFixApp extends StatelessWidget {
       debugPrint('Session restore note: $e');
     }
 
-    // Fallback if offline while FirebaseAuth session is active
-    final email = currentUser.email ?? '';
+    // Fallback using restored local session (e.g. offline or portal account without Firestore doc)
+    final fallbackEmail = activeEmail ?? '';
+    final fallbackRole =
+        UserSession.instance.role ?? FirebaseConstants.roleClient;
+    final fallbackName = currentUser?.displayName ??
+        UserSession.instance.fullName ??
+        (fallbackEmail.contains('@')
+            ? fallbackEmail.split('@').first
+            : 'Driver');
+
     UserSession.instance.setUser(
-      userId: currentUser.uid,
-      email: email,
-      fullName: currentUser.displayName ??
-          (email.contains('@') ? email.split('@').first : 'Driver'),
-      role: FirebaseConstants.roleClient,
+      userId: activeUid,
+      email: fallbackEmail,
+      fullName: fallbackName,
+      role: fallbackRole,
+      phone: UserSession.instance.phone,
+      avatarUrl: UserSession.instance.avatarUrl,
+      wilaya: UserSession.instance.wilaya,
     );
-    UserSession.instance.startListeningToUserDoc(currentUser.uid);
+    UserSession.instance.startListeningToUserDoc(activeUid);
 
     if (!context.mounted) return;
+    final target = _screenForRole(
+      userId: activeUid,
+      email: fallbackEmail,
+      fullName: fallbackName,
+      role: fallbackRole,
+      isActive: true,
+      status: 'approved',
+    );
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const ClientHomeShell()),
+      MaterialPageRoute(builder: (_) => target),
+    );
+  }
+
+  Widget _screenForRole({
+    required String userId,
+    required String email,
+    required String fullName,
+    required String role,
+    required bool isActive,
+    required String status,
+  }) {
+    if (role == FirebaseConstants.roleAdmin) {
+      return const DashboardScreen();
+    }
+    if (role == FirebaseConstants.roleClient) {
+      return const ClientHomeShell();
+    }
+    if (isActive || status == 'approved') {
+      if (role == FirebaseConstants.roleSparePartsDealer) {
+        return const PartsShopSettingsScreen();
+      }
+      if (role == FirebaseConstants.roleOilChangeGarage) {
+        return const GaragesHomeShell();
+      }
+      if (role == FirebaseConstants.roleScannerGarage) {
+        return const GaragesHomeShell(isScannerMode: true);
+      }
+      return const DashboardScreen();
+    }
+    return PendingApprovalScreen(
+      userId: userId,
+      email: email,
+      fullName: fullName,
+      role: role,
+      initialStatus: status,
     );
   }
 }

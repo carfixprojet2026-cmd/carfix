@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CARfix Notification Tester</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0e1015; color: #f3f4f6; padding: 24px; }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 22px; color: #ff6a21; }
+    p.sub { margin: 0 0 20px; color: #9ca3af; font-size: 13px; }
+    .card { background: #171a21; border: 1px solid #2a2f3a; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    .label { font-size: 11px; font-weight: 700; letter-spacing: 0.7px; color: #9ca3af; text-transform: uppercase; margin-bottom: 8px; display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-bottom: 14px; }
+    button { cursor: pointer; border: 1px solid #2e3440; background: #1f242d; color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; font-weight: 600; text-align: left; transition: 0.15s; }
+    button:hover { border-color: #ff6a21; background: #262b36; }
+    button.active { border-color: #ff6a21; background: rgba(255, 106, 33, 0.15); }
+    button.primary { background: #ff6a21; border-color: #ff6a21; text-align: center; font-size: 14px; font-weight: 700; width: 100%; padding: 13px; }
+    button.primary:hover { background: #e85a14; }
+    small { display: block; color: #9ca3af; font-weight: 400; margin-top: 2px; font-size: 11px; }
+    input, textarea { width: 100%; background: #0e1015; border: 1px solid #2e3440; color: #fff; border-radius: 9px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 12px; }
+    pre { background: #090b0f; border: 1px solid #2a2f3a; border-radius: 10px; padding: 12px; font-size: 12px; overflow-x: auto; color: #a7f3d0; min-height: 60px; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>CARfix Push Notification Tester</h1>
+    <p class="sub">Temporary test console to verify each account only receives its own role notifications (and receives none when logged out).</p>
+
+    <div class="card">
+      <span class="label">1. Target Account (by Email)</span>
+      <div class="grid" id="accounts">
+        <button data-email="hdbidjamel@gmail.com" data-role="client">Driver<small>hdbidjamel@gmail.com</small></button>
+        <button data-email="admin@carfix.com" data-role="admin">Admin<small>admin@carfix.com</small></button>
+        <button data-email="parts@carfix.com" data-role="spare_parts_dealer">Parts Dealer<small>parts@carfix.com</small></button>
+        <button data-email="oil@carfix.com" data-role="oil_change_garage">Oil Change Garage<small>oil@carfix.com</small></button>
+        <button data-email="garage@carfix.com" data-role="scanner_garage">Scanner Garage<small>garage@carfix.com</small></button>
+      </div>
+
+      <span class="label">2. Preset Scenarios</span>
+      <div class="grid" id="scenarios">
+        <button data-email="oil@carfix.com" data-title="New Service Booking" data-body="Driver booked Synthetic Oil Change for tomorrow at 10:00 AM.">Driver → Oil Garage<small>New booking alert</small></button>
+        <button data-email="parts@carfix.com" data-title="New Part Pickup Reservation" data-body="Driver reserved Brembo Brake Pads for 7-day counter pickup.">Driver → Parts Dealer<small>New part hold alert</small></button>
+        <button data-email="admin@carfix.com" data-title="New Partner Application" data-body="A new garage submitted an application for approval.">Partner → Admin<small>Pending approval alert</small></button>
+        <button data-email="garage@carfix.com" data-title="Partner Application Approved" data-body="Your Scanner Garage account is now active!">Admin → Scanner Garage<small>Approval alert</small></button>
+        <button data-email="hdbidjamel@gmail.com" data-title="Booking Confirmed" data-body="Oil Garage confirmed your 10:00 AM appointment.">Garage → Driver<small>Booking confirmed</small></button>
+        <button data-email="hdbidjamel@gmail.com" data-title="Part Ready for Pickup" data-body="Your reserved part is ready at the counter.">Parts Dealer → Driver<small>Part hold ready</small></button>
+      </div>
+
+      <label class="label" for="email">Target Email</label>
+      <input id="email" value="hdbidjamel@gmail.com" placeholder="user@email.com" />
+
+      <label class="label" for="title">Notification Title</label>
+      <input id="title" value="Test CARfix Alert" />
+
+      <label class="label" for="body">Notification Body</label>
+      <textarea id="body" rows="2">Testing role-isolated phone notification.</textarea>
+
+      <button class="primary" id="sendBtn">Send Push Notification</button>
+    </div>
+
+    <div class="card">
+      <span class="label">Result Log</span>
+      <pre id="log">Ready. Pick an account or scenario and click Send.</pre>
+    </div>
+  </div>
+
+  <script>
+    const emailEl = document.getElementById('email');
+    const titleEl = document.getElementById('title');
+    const bodyEl = document.getElementById('body');
+    const logEl = document.getElementById('log');
+
+    document.querySelectorAll('#accounts button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#accounts button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        emailEl.value = btn.dataset.email;
+      });
+    });
+
+    document.querySelectorAll('#scenarios button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        emailEl.value = btn.dataset.email;
+        titleEl.value = btn.dataset.title;
+        bodyEl.value = btn.dataset.body;
+      });
+    });
+
+    document.getElementById('sendBtn').addEventListener('click', async () => {
+      logEl.textContent = 'Sending...';
+      try {
+        const res = await fetch('/api/send-notification', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetEmail: emailEl.value.trim(),
+            title: titleEl.value.trim(),
+            body: bodyEl.value.trim(),
+          }),
+        });
+        const json = await res.json();
+        logEl.textContent = JSON.stringify({ status: res.status, ...json }, null, 2);
+      } catch (err) {
+        logEl.textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>

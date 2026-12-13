@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:carfix/core/constants/firebase_constants.dart';
+import 'package:carfix/core/services/push_notification_service.dart';
+import 'package:carfix/core/services/user_session.dart';
 import '../models/garage_models.dart';
 
 class GarageService extends ChangeNotifier {
@@ -17,7 +20,8 @@ class GarageService extends ChangeNotifier {
   List<GarageAppointmentModel> _appointments = [];
   List<GarageOilItemModel> _oils = [];
   List<GarageScannerItemModel> _scanners = [];
-  bool _hasSyncedFirestore = false;
+  String? _syncedGarageId;
+  bool get hasSyncedFirestore => _syncedGarageId == _activeGarageId;
 
   GarageProfileModel get profile => _profile;
   List<GarageAppointmentModel> get appointments => List.unmodifiable(_appointments);
@@ -34,208 +38,7 @@ class GarageService extends ChangeNotifier {
       _appointments.where((a) => a.isPending).toList();
 
   void _seedLocalDefaults() {
-    _appointments = [
-      // Active Bay Queue (matches Screenshot 1 + Scanner item)
-      const GarageAppointmentModel(
-        id: 'apt_101',
-        customerName: 'Marcus Vance',
-        customerPhone: '(310) 555-4819',
-        vehicleName: 'BMW M3 Competition (2023)',
-        serviceType: FirebaseConstants.serviceOilChange,
-        serviceDetail: 'Mobil 1 FS 0W-40 Synthetic',
-        scheduledTime: '10:30 AM',
-        scheduledDayLabel: 'Today • 10:30 AM',
-        bayLabel: 'BAY 01',
-        price: 89.0,
-        status: FirebaseConstants.statusConfirmed,
-      ),
-      const GarageAppointmentModel(
-        id: 'apt_102',
-        customerName: 'Sarah Jenkins',
-        customerPhone: '(310) 555-9011',
-        vehicleName: 'Toyota GR Supra',
-        serviceType: FirebaseConstants.serviceOilChange,
-        serviceDetail: 'Motul 300V Chrono 10W-40',
-        scheduledTime: '11:45 AM',
-        scheduledDayLabel: 'Today • 11:45 AM',
-        bayLabel: 'BAY 02',
-        price: 110.0,
-        status: FirebaseConstants.statusConfirmed,
-      ),
-      const GarageAppointmentModel(
-        id: 'apt_103',
-        customerName: 'Elena Rostova',
-        customerPhone: '(310) 555-8831',
-        vehicleName: 'Audi RS6 Avant',
-        serviceType: FirebaseConstants.serviceOilChange,
-        serviceDetail: 'Castrol EDGE 5W-30 Advanced',
-        scheduledTime: '02:15 PM',
-        scheduledDayLabel: 'Today • 02:15 PM',
-        bayLabel: 'BAY 01',
-        price: 79.0,
-        status: FirebaseConstants.statusConfirmed,
-      ),
-      const GarageAppointmentModel(
-        id: 'apt_104',
-        customerName: 'Julian Mercer',
-        customerPhone: '(310) 555-6420',
-        vehicleName: 'Porsche Taycan Turbo S (2023)',
-        serviceType: FirebaseConstants.serviceScannerDiagnosis,
-        serviceDetail: 'OBD-II Full ECU & Telemetry Scan',
-        scheduledTime: '04:00 PM',
-        scheduledDayLabel: 'Today • 04:00 PM',
-        bayLabel: 'BAY 03',
-        price: 65.0,
-        status: FirebaseConstants.statusConfirmed,
-        badgeTag: 'SCANNER',
-      ),
-
-      // Completed Shifts (matches Screenshot 1)
-      const GarageAppointmentModel(
-        id: 'apt_201',
-        customerName: 'Alex Morgan',
-        customerPhone: '(310) 555-2210',
-        vehicleName: 'Porsche 911 Carrera 4S',
-        serviceType: FirebaseConstants.serviceOilChange,
-        serviceDetail: 'Mobil 1 FS 0W-40 Synthetic',
-        scheduledTime: '09:00 AM',
-        scheduledDayLabel: 'Today • 09:00 AM',
-        bayLabel: 'BAY 01',
-        price: 89.0,
-        status: FirebaseConstants.statusCompleted,
-      ),
-      const GarageAppointmentModel(
-        id: 'apt_202',
-        customerName: 'Liam Thorne',
-        customerPhone: '(310) 555-7741',
-        vehicleName: 'BMW M5 CS (2022)',
-        serviceType: FirebaseConstants.serviceScannerDiagnosis,
-        serviceDetail: 'OBD-II Fault Code & Sensor Scan',
-        scheduledTime: '08:15 AM',
-        scheduledDayLabel: 'Today • 08:15 AM',
-        bayLabel: 'BAY 02',
-        price: 65.0,
-        status: FirebaseConstants.statusCompleted,
-        badgeTag: 'SCANNER',
-      ),
-
-      // Pending Booking Requests (matches Screenshot 2)
-      const GarageAppointmentModel(
-        id: 'req_301',
-        customerName: 'David Chen',
-        customerPhone: '+1 (213) 555-8831',
-        vehicleName: '2022 Porsche 718 Cayman GTS',
-        serviceType: FirebaseConstants.serviceOilChange,
-        serviceDetail: 'Mobil 1 FS 0W-40 Synth',
-        scheduledTime: '03:30 PM',
-        scheduledDayLabel: 'Today • 03:30 PM',
-        bayLabel: 'BAY 01 PREP',
-        price: 89.0,
-        status: FirebaseConstants.statusPending,
-        badgeTag: 'VIP',
-      ),
-      const GarageAppointmentModel(
-        id: 'req_302',
-        customerName: 'Michael Vance',
-        customerPhone: '+1 (310) 555-2490',
-        vehicleName: '2021 BMW M4 Coupe',
-        serviceType: FirebaseConstants.serviceOilChange,
-        serviceDetail: 'Castrol EDGE 5W-30',
-        scheduledTime: '11:00 AM',
-        scheduledDayLabel: 'Tomorrow • 11:00 AM',
-        bayLabel: 'STANDARD',
-        price: 79.0,
-        status: FirebaseConstants.statusPending,
-        badgeTag: 'REPEAT',
-      ),
-      const GarageAppointmentModel(
-        id: 'req_303',
-        customerName: 'Olivia Taylor',
-        customerPhone: '+1 (424) 555-7312',
-        vehicleName: '2023 Mercedes-AMG C63',
-        serviceType: FirebaseConstants.serviceOilChange,
-        serviceDetail: 'Liqui Moly Top Tec 4200',
-        scheduledTime: '02:00 PM',
-        scheduledDayLabel: 'Tomorrow • 02:00 PM',
-        bayLabel: 'BAY 02 RESERVED',
-        price: 95.0,
-        status: FirebaseConstants.statusPending,
-        badgeTag: 'AMG SPEC',
-      ),
-      const GarageAppointmentModel(
-        id: 'req_304',
-        customerName: 'Daniel Brooks',
-        customerPhone: '+1 (310) 555-3910',
-        vehicleName: '2022 Porsche 911 GT3',
-        serviceType: FirebaseConstants.serviceScannerDiagnosis,
-        serviceDetail: 'PIWIS III Full ECU & Telemetry Scan',
-        scheduledTime: '01:00 PM',
-        scheduledDayLabel: 'Today • 01:00 PM',
-        bayLabel: 'BAY 03 PREP',
-        price: 120.0,
-        status: FirebaseConstants.statusPending,
-        badgeTag: 'SCANNER',
-      ),
-      const GarageAppointmentModel(
-        id: 'req_305',
-        customerName: 'Sofia Patel',
-        customerPhone: '+1 (424) 555-9184',
-        vehicleName: '2023 Audi e-tron GT',
-        serviceType: FirebaseConstants.serviceScannerDiagnosis,
-        serviceDetail: 'Launch EV High-Voltage Battery Scan',
-        scheduledTime: '04:30 PM',
-        scheduledDayLabel: 'Tomorrow • 04:30 PM',
-        bayLabel: 'BAY 04 EV',
-        price: 95.0,
-        status: FirebaseConstants.statusPending,
-        badgeTag: 'EV SCAN',
-      ),
-      GarageAppointmentModel(
-        id: 'apt_future_1',
-        customerName: 'Noah Sterling',
-        customerPhone: '(310) 555-3318',
-        vehicleName: '2024 BMW M2 Coupe',
-        serviceType: FirebaseConstants.serviceScannerDiagnosis,
-        serviceDetail: 'OBD-II Pre-Track ECU & Boost Check',
-        scheduledTime: '11:00 AM',
-        scheduledDayLabel: 'Tomorrow • 11:00 AM',
-        bayLabel: 'BAY 03',
-        price: 65.0,
-        status: FirebaseConstants.statusConfirmed,
-        badgeTag: 'SCANNER',
-        scheduledDate: DateTime.now().add(const Duration(days: 1)),
-      ),
-      GarageAppointmentModel(
-        id: 'apt_future_2',
-        customerName: 'Chloe Bennett',
-        customerPhone: '(424) 555-7702',
-        vehicleName: '2023 Porsche Macan GTS',
-        serviceType: FirebaseConstants.serviceScannerDiagnosis,
-        serviceDetail: 'PIWIS III Full System & ADAS Check',
-        scheduledTime: '02:30 PM',
-        scheduledDayLabel: 'Next Week • 02:30 PM',
-        bayLabel: 'BAY 03',
-        price: 85.0,
-        status: FirebaseConstants.statusConfirmed,
-        badgeTag: 'SCANNER',
-        scheduledDate: DateTime.now().add(const Duration(days: 5)),
-      ),
-      GarageAppointmentModel(
-        id: 'apt_future_3',
-        customerName: 'Ethan Morales',
-        customerPhone: '(213) 555-8820',
-        vehicleName: '2022 Mercedes-AMG GT 63',
-        serviceType: FirebaseConstants.serviceScannerDiagnosis,
-        serviceDetail: 'Bosch KTS 590 Full Module Scan',
-        scheduledTime: '10:00 AM',
-        scheduledDayLabel: 'Next Month • 10:00 AM',
-        bayLabel: 'BAY 02',
-        price: 85.0,
-        status: FirebaseConstants.statusConfirmed,
-        badgeTag: 'SCANNER',
-        scheduledDate: DateTime.now().add(const Duration(days: 32)),
-      ),
-    ];
+    _appointments = [];
 
     // Oil Inventory (matches Screenshot 4)
     _oils = [
@@ -334,19 +137,76 @@ class GarageService extends ChangeNotifier {
     ];
   }
 
+  String get _activeGarageId {
+    final uid = UserSession.instance.userId;
+    return (uid != null && uid.isNotEmpty) ? uid : _defaultGarageId;
+  }
+
   DocumentReference<Map<String, dynamic>> get _garageDoc =>
-      _firestore.collection(FirebaseConstants.colGarages).doc(_defaultGarageId);
+      _firestore.collection(FirebaseConstants.colGarages).doc(_activeGarageId);
 
   /// Syncs profile, appointments, oils, and scanners with Firestore.
   Future<void> syncWithFirestore() async {
-    if (_hasSyncedFirestore) return;
-    _hasSyncedFirestore = true;
+    final targetId = _activeGarageId;
+    if (_syncedGarageId == targetId) return;
+    _syncedGarageId = targetId;
     try {
       final snap = await _garageDoc.get();
+      final session = UserSession.instance;
+      String? userDocAddress =
+          session.userData?[FirebaseConstants.fieldAddress] as String?;
+      String? userDocWilaya = session.wilaya;
+      if ((userDocAddress == null || userDocAddress.trim().isEmpty) &&
+          targetId != _defaultGarageId) {
+        try {
+          final userSnap = await _firestore
+              .collection(FirebaseConstants.colUsers)
+              .doc(targetId)
+              .get();
+          userDocAddress =
+              userSnap.data()?[FirebaseConstants.fieldAddress] as String?;
+          userDocWilaya ??=
+              userSnap.data()?[FirebaseConstants.fieldWilaya] as String?;
+        } catch (_) {}
+      }
+
       if (snap.exists && snap.data() != null) {
-        _profile = GarageProfileModel.fromMap(snap.data()!, snap.id);
+        final loaded = GarageProfileModel.fromMap(snap.data()!, snap.id);
+        // Backfill missing fields from UserSession / users/{uid}
+        _profile = loaded.copyWith(
+          garageName: loaded.garageName.isNotEmpty
+              ? loaded.garageName
+              : session.displayName,
+          phone: loaded.phone.isNotEmpty ? loaded.phone : (session.phone ?? ''),
+          email: loaded.email.isNotEmpty ? loaded.email : (session.email ?? ''),
+          address: loaded.address.isNotEmpty
+              ? loaded.address
+              : (userDocAddress ?? ''),
+          logoUrl: (loaded.logoUrl != null && loaded.logoUrl!.isNotEmpty)
+              ? loaded.logoUrl
+              : session.avatarUrl,
+        );
       } else {
-        await _garageDoc.set(_profile.toMap());
+        final userRole = session.role;
+        final gType = userRole == FirebaseConstants.roleScannerGarage
+            ? 'scanner'
+            : (userRole == FirebaseConstants.roleOilChangeGarage
+                ? 'oil_change'
+                : 'oil_and_scanner');
+        _profile = _profile.copyWith(
+          id: targetId,
+          garageName: session.displayName,
+          garageType: gType,
+          phone: session.phone ?? '',
+          email: session.email ?? '',
+          address: userDocAddress ?? '',
+          logoUrl: session.avatarUrl,
+        );
+        final map = _profile.toMap();
+        if (userDocWilaya != null && userDocWilaya.isNotEmpty) {
+          map[FirebaseConstants.fieldWilaya] = userDocWilaya;
+        }
+        await _garageDoc.set(map, SetOptions(merge: true));
       }
 
       final oilsSnap = await _garageDoc.collection('oils').get();
@@ -354,10 +214,6 @@ class GarageService extends ChangeNotifier {
         _oils = oilsSnap.docs
             .map((d) => GarageOilItemModel.fromMap(d.data(), d.id))
             .toList();
-      } else {
-        for (final oil in _oils) {
-          await _garageDoc.collection('oils').doc(oil.id).set(oil.toMap());
-        }
       }
 
       final scannersSnap = await _garageDoc.collection('scanners').get();
@@ -365,25 +221,15 @@ class GarageService extends ChangeNotifier {
         _scanners = scannersSnap.docs
             .map((d) => GarageScannerItemModel.fromMap(d.data(), d.id))
             .toList();
-      } else {
-        for (final sc in _scanners) {
-          await _garageDoc.collection('scanners').doc(sc.id).set(sc.toMap());
-        }
       }
 
       final aptSnap = await _firestore
           .collection(FirebaseConstants.colAppointments)
-          .where('garage_id', isEqualTo: _defaultGarageId)
+          .where('garage_id', isEqualTo: _activeGarageId)
           .get();
-      if (aptSnap.docs.isNotEmpty) {
-        _appointments = aptSnap.docs
-            .map((d) => GarageAppointmentModel.fromMap(d.data(), d.id))
-            .toList();
-      } else {
-        for (final apt in _appointments) {
-          await _persistAppointment(apt);
-        }
-      }
+      _appointments = aptSnap.docs
+          .map((d) => GarageAppointmentModel.fromMap(d.data(), d.id))
+          .toList();
 
       notifyListeners();
     } catch (e) {
@@ -413,7 +259,7 @@ class GarageService extends ChangeNotifier {
   }) async {
     try {
       await _firestore.collection(FirebaseConstants.colDiagnosticReports).add({
-        'garage_id': _defaultGarageId,
+        'garage_id': _activeGarageId,
         'appointment_id': appointmentId,
         'vehicle_name': vehicleName,
         'customer_name': customerName,
@@ -455,6 +301,11 @@ class GarageService extends ChangeNotifier {
         notes: trimmedNotes,
       );
     }
+    unawaited(_notifyAppointmentClient(
+      appointmentId: appointmentId,
+      title: 'Service Completed',
+      body: '${_profile.garageName} marked your service as completed.',
+    ));
   }
 
   Future<void> undoCompletedAppointment(String appointmentId) async {
@@ -477,6 +328,11 @@ class GarageService extends ChangeNotifier {
     );
     notifyListeners();
     _persistAppointment(_appointments[idx]);
+    unawaited(_notifyAppointmentClient(
+      appointmentId: requestId,
+      title: 'Booking Confirmed',
+      body: '${_profile.garageName} confirmed your ${item.scheduledTime} appointment.',
+    ));
   }
 
   Future<void> rejectBookingRequest(String requestId) async {
@@ -488,6 +344,32 @@ class GarageService extends ChangeNotifier {
     );
     notifyListeners();
     _persistAppointment(_appointments[idx]);
+    unawaited(_notifyAppointmentClient(
+      appointmentId: requestId,
+      title: 'Booking Declined',
+      body: '${_profile.garageName} could not accept your booking request.',
+    ));
+  }
+
+  Future<void> _notifyAppointmentClient({
+    required String appointmentId,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      final doc = await _firestore
+          .collection(FirebaseConstants.colAppointments)
+          .doc(appointmentId)
+          .get();
+      final clientId = doc.data()?['client_id'] as String?;
+      if (clientId != null && clientId.isNotEmpty && clientId != 'guest_driver') {
+        await PushNotificationService.instance.sendPush(
+          targetUserId: clientId,
+          title: title,
+          body: body,
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> toggleOilItem(String oilId, bool isEnabled) async {
@@ -555,25 +437,40 @@ class GarageService extends ChangeNotifier {
   }
 
   Future<void> updateWorkshopProfile({
-    required String garageName,
-    required String phone,
+    String? garageName,
+    String? phone,
     required String address,
+    String? landmark,
     required String operatingHours,
     required int activeBays,
+    int? maxDailyCapacity,
+    double? scannerDiagnosticRate,
   }) async {
     _profile = _profile.copyWith(
       garageName: garageName,
       phone: phone,
       address: address,
+      landmark: landmark,
       operatingHours: operatingHours,
       activeBays: activeBays,
+      maxDailyCapacity: maxDailyCapacity,
+      scannerDiagnosticRate: scannerDiagnosticRate,
     );
     notifyListeners();
     try {
       await _firestore
           .collection(FirebaseConstants.colGarages)
-          .doc(_defaultGarageId)
+          .doc(_activeGarageId)
           .set(_profile.toMap(), SetOptions(merge: true));
+      if (_activeGarageId != _defaultGarageId) {
+        await _firestore
+            .collection(FirebaseConstants.colUsers)
+            .doc(_activeGarageId)
+            .set({
+          FirebaseConstants.fieldAddress: address,
+          FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
     } catch (e) {
       debugPrint('GarageService profile save note: $e');
     }
@@ -585,7 +482,7 @@ class GarageService extends ChangeNotifier {
     try {
       await _firestore
           .collection(FirebaseConstants.colGarages)
-          .doc(_defaultGarageId)
+          .doc(_activeGarageId)
           .set(
             {FirebaseConstants.fieldIsActive: isOnline},
             SetOptions(merge: true),
@@ -611,7 +508,7 @@ class GarageService extends ChangeNotifier {
     try {
       await _firestore
           .collection(FirebaseConstants.colGarages)
-          .doc(_defaultGarageId)
+          .doc(_activeGarageId)
           .set(_profile.toMap(), SetOptions(merge: true));
     } catch (e) {
       debugPrint('GarageService preferences save note: $e');
@@ -621,7 +518,7 @@ class GarageService extends ChangeNotifier {
   Future<void> _persistAppointment(GarageAppointmentModel apt) async {
     try {
       final data = apt.toMap();
-      data['garage_id'] = _defaultGarageId;
+      data['garage_id'] = _activeGarageId;
       await _firestore
           .collection(FirebaseConstants.colAppointments)
           .doc(apt.id)

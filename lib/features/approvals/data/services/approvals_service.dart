@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../core/services/push_notification_service.dart';
 import '../models/partner_application_model.dart';
 
 class ApprovalsService {
@@ -6,6 +8,16 @@ class ApprovalsService {
 
   CollectionReference get _approvalsCol =>
       _firestore.collection('partner_applications');
+
+  Stream<List<PartnerApplicationModel>> getAllApplicationsStream() {
+    return _approvalsCol.snapshots().map((snapshot) {
+      final list = snapshot.docs
+          .map((doc) => PartnerApplicationModel.fromFirestore(doc))
+          .toList();
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
 
   Stream<List<PartnerApplicationModel>> getApplicationsStream(String status) {
     return _approvalsCol
@@ -42,6 +54,17 @@ class ApprovalsService {
         'updated_at': now,
       });
     }
+
+    final isApproved = newStatus == 'approved';
+    unawaited(PushNotificationService.instance.sendPush(
+      targetUserId: userId,
+      title: isApproved
+          ? 'Partner Application Approved'
+          : 'Partner Application Rejected',
+      body: isApproved
+          ? 'Your CARfix partner account is now active! Open the app to access your portal.'
+          : 'Your CARfix partner application was not approved at this time.',
+    ));
   }
 
   Future<void> seedInitialApplicationsIfEmpty() async {

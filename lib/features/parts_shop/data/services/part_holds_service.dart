@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:carfix/core/constants/firebase_constants.dart';
+import 'package:carfix/core/services/push_notification_service.dart';
 import 'package:carfix/features/parts_shop/data/models/part_hold_model.dart';
 import 'package:carfix/features/parts_shop/data/services/parts_shop_service.dart';
 
@@ -78,6 +80,11 @@ class PartHoldsService {
       'expires_at': Timestamp.fromDate(now.add(const Duration(days: 7))),
     });
     await _syncPendingBadgeCount(shopId);
+    unawaited(_notifyHoldClient(
+      holdId: holdId,
+      title: 'Part Ready for Pickup',
+      body: 'Your part hold has been confirmed for counter pickup.',
+    ));
   }
 
   /// Decline a pending hold request
@@ -89,6 +96,29 @@ class PartHoldsService {
       'status': 'declined',
     });
     await _syncPendingBadgeCount(shopId);
+    unawaited(_notifyHoldClient(
+      holdId: holdId,
+      title: 'Part Hold Declined',
+      body: 'The parts shop could not fulfill your hold request.',
+    ));
+  }
+
+  Future<void> _notifyHoldClient({
+    required String holdId,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      final doc = await _holdsCol.doc(holdId).get();
+      final clientId = doc.data()?['client_id'] as String?;
+      if (clientId != null && clientId.isNotEmpty && clientId != 'guest') {
+        await PushNotificationService.instance.sendPush(
+          targetUserId: clientId,
+          title: title,
+          body: body,
+        );
+      }
+    } catch (_) {}
   }
 
   /// Confirm customer has picked up and paid for the part at counter

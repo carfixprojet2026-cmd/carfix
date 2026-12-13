@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
-import 'package:carfix/core/services/user_session.dart';
-import 'package:carfix/features/auth/presentation/screens/login_screen.dart';
+import 'package:carfix/features/client/presentation/screens/client_profile_screen.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
 
 class GarageTopBar extends StatelessWidget {
@@ -167,9 +166,15 @@ class GarageTopBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              // Profile Avatar Pill
+              // Profile Avatar Pill -> opens shared Account Profile screen
               InkWell(
-                onTap: () => _showProfileSheet(context),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ClientProfileScreen(),
+                    ),
+                  );
+                },
                 borderRadius: BorderRadius.circular(18),
                 child: Container(
                   width: 36,
@@ -248,19 +253,28 @@ class GarageTopBar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              _alertTile(
-                icon: Icons.water_drop_rounded,
-                title: 'New Oil Change Request',
-                subtitle: 'David Chen • 2022 Porsche 718 Cayman GTS',
-                time: '2m ago',
-              ),
-              const SizedBox(height: 10),
-              _alertTile(
-                icon: Icons.qr_code_scanner_rounded,
-                title: 'OBD-II Scanner Bay 03 Ready',
-                subtitle: 'Julian Mercer • Porsche Taycan Turbo S',
-                time: '14m ago',
-              ),
+              if (GarageService.instance.pendingRequests.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No pending booking requests right now.',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
+                )
+              else
+                ...GarageService.instance.pendingRequests.take(3).map(
+                  (req) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _alertTile(
+                      icon: req.serviceType == 'scanner_diagnosis'
+                          ? Icons.qr_code_scanner_rounded
+                          : Icons.water_drop_rounded,
+                      title: req.serviceDetail,
+                      subtitle: '${req.customerName} • ${req.vehicleName}',
+                      time: req.scheduledTime,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -321,100 +335,6 @@ class GarageTopBar extends StatelessWidget {
             style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
         ],
-      ),
-    );
-  }
-
-  void _showProfileSheet(BuildContext context) {
-    final profile = GarageService.instance.profile;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryOrange.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.garage_rounded,
-                      color: AppColors.primaryOrange,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.garageName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          '${profile.email} • Oil & Scanner Partner',
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (onOpenSettings != null)
-                ListTile(
-                  leading: const Icon(
-                    Icons.settings_outlined,
-                    color: AppColors.onSurface,
-                  ),
-                  title: const Text(
-                    'Garage Settings',
-                    style: TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onOpenSettings!();
-                  },
-                ),
-              ListTile(
-                leading: const Icon(
-                  Icons.logout_rounded,
-                  color: AppColors.error,
-                ),
-                title: const Text(
-                  'Log Out from Garage Portal',
-                  style: TextStyle(color: AppColors.error, fontSize: 14),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  UserSession.instance.clear();
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (route) => false,
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

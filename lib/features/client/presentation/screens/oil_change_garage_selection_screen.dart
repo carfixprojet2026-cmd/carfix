@@ -92,7 +92,7 @@ class _OilChangeGarageSelectionScreenState
       ),
       body: StreamBuilder<List<ClientGarageShop>>(
         stream: ClientFirestoreService.instance.streamGarages(
-          garageTypes: const ['oil_change', 'both'],
+          garageTypes: const ['oil_change', 'oil_and_scanner', 'both'],
           defaultPrice: 89.0,
           defaultSpecialty: 'CERTIFIED OIL SPECIALIST',
         ),
@@ -356,6 +356,29 @@ class _OilChangeGarageSelectionScreenState
                                     ),
                                   ],
                                 ),
+                                if (garage.landmark.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.explore_outlined,
+                                          color: AppColors.primaryOrange,
+                                          size: 13),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          garage.landmark,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppColors.primaryTint,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                                 const SizedBox(height: 3),
                                 Row(
                                   children: [

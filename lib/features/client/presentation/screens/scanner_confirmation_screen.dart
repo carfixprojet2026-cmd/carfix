@@ -410,8 +410,10 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
                                       ),
                                     ),
                                     Text(
-                                      _garage.address,
-                                      maxLines: 1,
+                                      _garage.landmark.isNotEmpty
+                                          ? '${_garage.address} • ${_garage.landmark}'
+                                          : _garage.address,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         color: Colors.white,

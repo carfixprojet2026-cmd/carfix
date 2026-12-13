@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
+import '../../../../core/services/push_notification_service.dart';
 import '../../../../core/services/user_session.dart';
 import 'booking_availability_service.dart';
 import 'models/client_models.dart';
@@ -246,6 +248,9 @@ class ClientFirestoreService {
         final address = data[FirebaseConstants.fieldAddress] as String? ??
             data[FirebaseConstants.fieldCity] as String? ??
             'Verified Location';
+        final landmark = data['landmark'] as String? ??
+            data['simple_address'] as String? ??
+            '';
         final wilaya = data[FirebaseConstants.fieldWilaya] as String? ??
             data[FirebaseConstants.fieldCity] as String? ??
             address;
@@ -264,6 +269,7 @@ class ClientFirestoreService {
           id: doc.id,
           name: name,
           address: address,
+          landmark: landmark,
           wilaya: wilaya,
           phone: phone,
           price: price,
@@ -368,6 +374,9 @@ class ClientFirestoreService {
           address: data['address'] as String? ??
               data['city'] as String? ??
               'Verified Parts Counter',
+          landmark: data['landmark'] as String? ??
+              data['simple_address'] as String? ??
+              '',
           wilaya: data[FirebaseConstants.fieldWilaya] as String? ??
               data['city'] as String? ??
               data['address'] as String? ??
@@ -388,17 +397,31 @@ class ClientFirestoreService {
     required PartItem part,
   }) async {
     final session = UserSession.instance;
-    final ref = await _db.collection('part_reservations').add({
+    final now = DateTime.now();
+    final ref = await _db.collection(FirebaseConstants.colPartHolds).add({
       'client_id': session.userId ?? 'guest',
       'client_name': session.displayName,
+      'client_phone': session.phone ?? '',
       'shop_id': shop.id,
       'shop_name': shop.name,
       'part_id': part.id,
       'part_name': part.name,
+      'part_number': part.subtitle,
+      'quantity': 1,
+      'total_amount': shop.price,
       'price': shop.price,
-      'status': 'reserved',
+      'status': 'pending',
       'created_at': FieldValue.serverTimestamp(),
+      'expires_at': Timestamp.fromDate(now.add(const Duration(days: 7))),
     });
-    return 'PICKUP-${ref.id.substring(0, ref.id.length >= 6 ? 6 : ref.id.length).toUpperCase()}';
+    final pickupCode =
+        'PICKUP-${ref.id.substring(0, ref.id.length >= 6 ? 6 : ref.id.length).toUpperCase()}';
+    await ref.update({'pickup_code': pickupCode});
+    unawaited(PushNotificationService.instance.sendPush(
+      targetUserId: shop.id,
+      title: 'New Part Pickup Reservation',
+      body: '${session.displayName} reserved ${part.name}.',
+    ));
+    return pickupCode;
   }
 }

@@ -3,7 +3,6 @@ import 'package:carfix/core/constants/app_colors.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
 import 'package:carfix/features/garages/presentation/screens/garage_oils_screen.dart';
 import 'package:carfix/features/garages/presentation/screens/garage_requests_screen.dart';
-import 'package:carfix/features/garages/presentation/screens/garage_scanners_screen.dart';
 import 'package:carfix/features/garages/presentation/screens/garage_schedule_screen.dart';
 import 'package:carfix/features/garages/presentation/screens/garage_settings_screen.dart';
 import 'package:carfix/features/garages/presentation/widgets/garage_top_bar.dart';
@@ -47,20 +46,25 @@ class _GaragesHomeShellState extends State<GaragesHomeShell> {
         child: Column(
           children: [
             GarageTopBar(
-              onOpenSettings: () => _selectTab(3),
+              onOpenSettings: () =>
+                  _selectTab(widget.isScannerMode ? 2 : 3),
               isScannerMode: widget.isScannerMode,
             ),
             Expanded(
               child: IndexedStack(
                 index: _currentIndex,
-                children: [
-                  GarageScheduleScreen(isScannerMode: widget.isScannerMode),
-                  const GarageRequestsScreen(),
-                  widget.isScannerMode
-                      ? GarageScannersScreen(onOpenSettings: () => _selectTab(3))
-                      : GarageOilsScreen(onOpenSettings: () => _selectTab(3)),
-                  const GarageSettingsScreen(),
-                ],
+                children: widget.isScannerMode
+                    ? [
+                        const GarageScheduleScreen(isScannerMode: true),
+                        const GarageRequestsScreen(),
+                        const GarageSettingsScreen(),
+                      ]
+                    : [
+                        const GarageScheduleScreen(isScannerMode: false),
+                        const GarageRequestsScreen(),
+                        GarageOilsScreen(onOpenSettings: () => _selectTab(3)),
+                        const GarageSettingsScreen(),
+                      ],
               ),
             ),
           ],
@@ -99,18 +103,15 @@ class _GaragesHomeShellState extends State<GaragesHomeShell> {
                       label: 'REQUESTS',
                       badgeCount: pendingCount,
                     ),
+                    if (!widget.isScannerMode)
+                      _buildNavItem(
+                        index: 2,
+                        icon: Icons.water_drop_outlined,
+                        activeIcon: Icons.water_drop_rounded,
+                        label: 'MY OILS',
+                      ),
                     _buildNavItem(
-                      index: 2,
-                      icon: widget.isScannerMode
-                          ? Icons.qr_code_scanner_outlined
-                          : Icons.water_drop_outlined,
-                      activeIcon: widget.isScannerMode
-                          ? Icons.qr_code_scanner_rounded
-                          : Icons.water_drop_rounded,
-                      label: widget.isScannerMode ? 'SCANNERS' : 'MY OILS',
-                    ),
-                    _buildNavItem(
-                      index: 3,
+                      index: widget.isScannerMode ? 2 : 3,
                       icon: Icons.storefront_outlined,
                       activeIcon: Icons.storefront_rounded,
                       label: 'SETTINGS',

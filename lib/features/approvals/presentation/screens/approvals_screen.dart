@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/widgets/admin_profile_dialog.dart';
+import '../../../client/presentation/screens/client_profile_screen.dart';
 import '../../../dashboard/presentation/screens/dashboard_screen.dart';
 import '../../../oils_catalog/presentation/screens/oils_catalog_screen.dart';
 import '../../../parts_catalog/presentation/screens/parts_catalog_screen.dart';
@@ -22,7 +22,6 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
   @override
   void initState() {
     super.initState();
-    _service.seedInitialApplicationsIfEmpty();
   }
 
   void _showFeedbackToast(String message, {bool isSuccess = true}) {
@@ -58,9 +57,17 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
       backgroundColor: AppColors.surface,
       appBar: _buildAppBar(),
       body: StreamBuilder<List<PartnerApplicationModel>>(
-        stream: _service.getApplicationsStream(_selectedTab),
+        stream: _service.getAllApplicationsStream(),
         builder: (context, snapshot) {
-          final applications = snapshot.data ?? [];
+          final allApps = snapshot.data ?? [];
+          final pendingCount =
+              allApps.where((a) => a.status == 'pending').length;
+          final approvedCount =
+              allApps.where((a) => a.status == 'approved').length;
+          final rejectedCount =
+              allApps.where((a) => a.status == 'rejected').length;
+          final applications =
+              allApps.where((a) => a.status == _selectedTab).toList();
 
           return SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
@@ -92,7 +99,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          '${applications.length} Awaiting Audit',
+                          '$pendingCount Awaiting Audit',
                           style: const TextStyle(
                             color: AppColors.primaryOrange,
                             fontSize: 11,
@@ -108,11 +115,11 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
                 // Filter Tabs: Pending | Approved | Rejected
                 Row(
                   children: [
-                    _buildTabButton('pending', 'Pending', applications.length),
+                    _buildTabButton('pending', 'Pending', pendingCount),
                     const SizedBox(width: 8),
-                    _buildTabButton('approved', 'Approved', 212),
+                    _buildTabButton('approved', 'Approved', approvedCount),
                     const SizedBox(width: 8),
-                    _buildTabButton('rejected', 'Rejected', 14),
+                    _buildTabButton('rejected', 'Rejected', rejectedCount),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -302,143 +309,159 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
                   ],
                 ),
               ),
-              const Text(
-                '2h ago',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+              Text(
+                _formatRelativeTime(app.createdAt),
+                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
               ),
             ],
           ),
           const SizedBox(height: 12),
 
-          // Visual Photo with Badges
-          Container(
-            width: double.infinity,
-            height: 130,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (app.imageUrl != null)
+          // Visual Photo (if uploaded) or Clean Facility Header Banner
+          if (app.imageUrl != null)
+            Container(
+              width: double.infinity,
+              height: 130,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
                   Image.network(
                     app.imageUrl!,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const Center(
-                      child: Icon(Icons.apartment, color: AppColors.textMuted, size: 36),
+                    errorBuilder: (context, error, stackTrace) => Center(
+                      child: Icon(
+                        isGarage ? Icons.garage_outlined : Icons.storefront,
+                        color: AppColors.textMuted,
+                        size: 36,
+                      ),
                     ),
                   ),
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.8),
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.8),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    left: 10,
+                    right: 10,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _buildImageBadge(
+                            Icons.car_repair, app.specsBadge, Colors.white),
+                        _buildCityBadge(app.cityBadge),
                       ],
                     ),
                   ),
+                ],
+              ),
+            )
+          else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.borderSlate.withValues(alpha: 0.4),
                 ),
-                Positioned(
-                  bottom: 8,
-                  left: 10,
-                  right: 10,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceContainerHighest.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.car_repair, color: AppColors.primaryOrange, size: 13),
-                            const SizedBox(width: 4),
-                            Text(
-                              app.specsBadge,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceContainerHighest.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryOrange.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      isGarage ? Icons.garage_rounded : Icons.storefront_rounded,
+                      color: AppColors.primaryOrange,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
                           app.cityBadge,
                           style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
+                            color: AppColors.onSurface,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(
+                          'ID: ${app.id} • No facility photo uploaded',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 12),
 
           // Telemetry Information Stack
-          Row(
-            children: [
-              const Icon(Icons.location_on, color: AppColors.textMuted, size: 15),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  app.address.isNotEmpty ? app.address : 'Address not provided',
-                  style: const TextStyle(color: AppColors.onSurface, fontSize: 12),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+          _buildInfoRow(
+            Icons.location_on,
+            app.address.isNotEmpty && app.wilaya.isNotEmpty
+                ? '${app.address} (${app.wilaya})'
+                : app.address.isNotEmpty
+                    ? app.address
+                    : (app.wilaya.isNotEmpty
+                        ? app.wilaya
+                        : 'Address not provided'),
+            color: AppColors.onSurface,
+          ),
+          if (app.email.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            _buildInfoRow(
+              Icons.mail_outline_rounded,
+              app.email,
+              color: AppColors.textSecondary,
+            ),
+          ],
+          const SizedBox(height: 5),
+          _buildInfoRow(
+            Icons.contact_phone,
+            app.contactPerson.isNotEmpty
+                ? '${app.contactPerson} • ${app.phone}'
+                : (app.phone.isNotEmpty ? app.phone : 'No contact info'),
+            color: AppColors.textSecondary,
           ),
           const SizedBox(height: 5),
-          Row(
-            children: [
-              const Icon(Icons.contact_phone, color: AppColors.textMuted, size: 15),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  app.contactPerson.isNotEmpty
-                      ? '${app.contactPerson} • ${app.phone}'
-                      : (app.phone.isNotEmpty ? app.phone : 'No contact info'),
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              const Icon(Icons.verified, color: AppColors.textMuted, size: 15),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  app.specsSummary.isNotEmpty
-                      ? app.specsSummary
-                      : 'Verified CarFix Partner',
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+          _buildInfoRow(
+            Icons.verified,
+            app.specsSummary.isNotEmpty
+                ? app.specsSummary
+                : 'Verified CarFix Partner',
+            color: AppColors.textMuted,
+            fontSize: 11.5,
           ),
           const SizedBox(height: 14),
 
@@ -560,6 +583,78 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
     );
   }
 
+  String _formatRelativeTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  Widget _buildImageBadge(IconData icon, String text, Color textColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerHighest.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: AppColors.primaryOrange, size: 13),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              color: textColor,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCityBadge(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerHighest.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(
+    IconData icon,
+    String text, {
+    Color color = AppColors.textSecondary,
+    double fontSize = 12,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, color: AppColors.textMuted, size: 15),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(color: color, fontSize: fontSize),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildEmptyState() {
     return Container(
       width: double.infinity,
@@ -667,7 +762,13 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
           child: InkWell(
-            onTap: () => AdminProfileDialog.show(context),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ClientProfileScreen(),
+                ),
+              );
+            },
             borderRadius: BorderRadius.circular(16),
             child: Container(
               width: 32,

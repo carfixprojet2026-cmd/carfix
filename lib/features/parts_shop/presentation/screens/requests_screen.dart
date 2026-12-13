@@ -37,22 +37,69 @@ class _RequestsScreenState extends State<RequestsScreen> {
   }
 
   void _cycleFilter() {
-    setState(() {
-      if (_filterMode == 'all') {
-        _filterMode = 'vip';
-      } else if (_filterMode == 'vip') {
-        _filterMode = 'special';
-      } else {
-        _filterMode = 'all';
-      }
-    });
-    final label = _filterMode == 'all'
-        ? 'Showing All Requests'
-        : (_filterMode == 'vip'
-            ? 'Filtering: VIP Clients'
-            : 'Filtering: Special Order');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(label), duration: const Duration(seconds: 1)),
+    const options = [
+      ('all', 'All Requests', Icons.list_alt_rounded),
+      ('vip', 'VIP Clients', Icons.star_outline_rounded),
+      ('special', 'Special Order', Icons.build_circle_outlined),
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Filter Requests',
+                    style: TextStyle(
+                      color: AppColors.onSurface,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              ...options.map((opt) {
+                final selected = _filterMode == opt.$1;
+                return ListTile(
+                  leading: Icon(
+                    opt.$3,
+                    color: selected
+                        ? AppColors.primaryOrange
+                        : AppColors.textSecondary,
+                  ),
+                  title: Text(
+                    opt.$2,
+                    style: TextStyle(
+                      color: selected
+                          ? AppColors.primaryOrange
+                          : AppColors.onSurface,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                  trailing: selected
+                      ? const Icon(Icons.check, color: AppColors.primaryOrange)
+                      : null,
+                  onTap: () {
+                    setState(() => _filterMode = opt.$1);
+                    Navigator.of(ctx).pop();
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
