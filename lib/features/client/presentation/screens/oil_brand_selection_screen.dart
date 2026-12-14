@@ -234,34 +234,72 @@ class _OilBrandSelectionScreenState extends State<OilBrandSelectionScreen> {
               clipBehavior: Clip.antiAlias,
               child: Stack(
                 children: [
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          brand.shortCode,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
+                  if (brand.logoUrl != null && brand.logoUrl!.isNotEmpty)
+                    Positioned.fill(
+                      child: Image.network(
+                        brand.logoUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                brand.shortCode,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                brand.shortLabel,
+                                style: TextStyle(
+                                  color:
+                                      brand.accentColor == AppColors.primaryOrange
+                                          ? AppColors.primaryOrange
+                                          : AppColors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          brand.shortLabel,
-                          style: TextStyle(
-                            color: brand.accentColor == AppColors.primaryOrange
-                                ? AppColors.primaryOrange
-                                : AppColors.textSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
+                      ),
+                    )
+                  else
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            brand.shortCode,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            brand.shortLabel,
+                            style: TextStyle(
+                              color:
+                                  brand.accentColor == AppColors.primaryOrange
+                                      ? AppColors.primaryOrange
+                                      : AppColors.textSecondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   if (brand.isRecommended)
                     const Positioned(
                       top: 10,

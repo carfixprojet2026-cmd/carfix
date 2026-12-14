@@ -83,7 +83,7 @@ class _ScannerGarageSelectionScreenState
       body: StreamBuilder<List<ClientGarageShop>>(
         stream: ClientFirestoreService.instance.streamGarages(
           garageTypes: const ['scanner', 'oil_and_scanner', 'both'],
-          defaultPrice: 65.0,
+          defaultPrice: 0.0,
           defaultSpecialty: 'CERTIFIED SPECIALIST',
         ),
         builder: (context, snapshot) {
@@ -134,7 +134,7 @@ class _ScannerGarageSelectionScreenState
             ),
             const SizedBox(height: 4),
             const Text(
-              'Walk-in diagnostic service only — no advance booking. Drive directly to a certified specialist.',
+              'Select an authorized specialist equipped with OEM diagnostic systems.',
               style: TextStyle(
                 color: AppColors.textMuted,
                 fontSize: 12,
@@ -334,7 +334,9 @@ class _ScannerGarageSelectionScreenState
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
                                   Text(
-                                    '${garage.price.toStringAsFixed(0)} DZD',
+                                    garage.price > 0
+                                        ? '${garage.price.toStringAsFixed(0)} DZD'
+                                        : 'Quote in Bay',
                                     style: const TextStyle(
                                       color: AppColors.primaryOrange,
                                       fontSize: 18,
@@ -408,9 +410,9 @@ class _ScannerGarageSelectionScreenState
                                   shadowColor:
                                       AppColors.primaryOrange.withValues(alpha: 0.4),
                                 ),
-                                icon: const Icon(Icons.directions_rounded, size: 16),
+                                icon: const Icon(Icons.calendar_today, size: 16),
                                 label: const Text(
-                                  'Visit / Info',
+                                  'Book',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,

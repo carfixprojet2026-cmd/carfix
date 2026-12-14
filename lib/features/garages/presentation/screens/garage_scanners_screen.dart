@@ -380,7 +380,7 @@ class GarageScannersScreen extends StatelessWidget {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          '\$${scanner.price.toStringAsFixed(2)}',
+                          '${scanner.price.toStringAsFixed(0)} DZD',
                           style: TextStyle(
                             color: isPremium
                                 ? AppColors.primaryOrange
@@ -477,7 +477,7 @@ class GarageScannersScreen extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
               decoration: InputDecoration(
-                prefixText: '\$ ',
+                prefixText: 'DZD ',
                 prefixStyle: const TextStyle(
                   color: AppColors.primaryOrange,
                   fontSize: 18,

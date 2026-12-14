@@ -17,13 +17,12 @@ class PartsShopAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   static String formatCurrency(double value) {
-    final fixed = value.toStringAsFixed(2);
-    final parts = fixed.split('.');
-    final intPart = parts[0].replaceAllMapped(
+    final fixed = value.toStringAsFixed(0);
+    final intPart = fixed.replaceAllMapped(
       RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
       (match) => '${match[1]},',
     );
-    return '\$$intPart.${parts[1]}';
+    return '$intPart DZD';
   }
 
   @override

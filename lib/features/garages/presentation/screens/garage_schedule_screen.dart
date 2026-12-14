@@ -516,7 +516,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      '\$${item.price.toStringAsFixed(0)}',
+                                      '${item.price.toStringAsFixed(0)} DZD',
                                       style: const TextStyle(
                                         color: AppColors.primaryTint,
                                         fontSize: 14,
@@ -587,8 +587,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
   }
 
   Widget _buildActiveBayCard(BuildContext context, GarageAppointmentModel apt) {
-    final whole = apt.price.floor();
-    final cents = ((apt.price - whole) * 100).round().toString().padLeft(2, '0');
+    final whole = apt.price.round().toString();
     final showScanSummaryBox = widget.isScannerMode || apt.isScanner;
     final notesCtrl = showScanSummaryBox ? _notesControllerFor(apt.id) : null;
 
@@ -688,16 +687,16 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                 text: TextSpan(
                   children: [
                     TextSpan(
-                      text: '\$$whole',
+                      text: whole,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    TextSpan(
-                      text: '.$cents',
-                      style: const TextStyle(
+                    const TextSpan(
+                      text: ' DZD',
+                      style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -976,7 +975,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
               ),
               const Spacer(),
               Text(
-                '\$${apt.price.toStringAsFixed(2)}',
+                '${apt.price.toStringAsFixed(0)} DZD',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,

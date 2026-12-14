@@ -547,7 +547,7 @@ class _LinkPriceDialogState extends State<_LinkPriceDialog> {
             ),
             const SizedBox(height: 14),
             const Text(
-              'Walk-in Counter Retail Rate (\$ USD)',
+              'Walk-in Counter Retail Rate (DZD)',
               style: TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 11.5,
@@ -565,7 +565,7 @@ class _LinkPriceDialogState extends State<_LinkPriceDialog> {
                 fontWeight: FontWeight.bold,
               ),
               decoration: InputDecoration(
-                prefixText: '\$ ',
+                prefixText: 'DZD ',
                 prefixStyle: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 18,

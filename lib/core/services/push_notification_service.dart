@@ -32,10 +32,10 @@ class PushNotificationService {
     defaultValue: 'https://vercelpushapi.vercel.app/api/send-notification',
   );
 
-  static const String _channelId = 'carfix_alerts';
-  static const String _channelName = 'CARfix Alerts';
+  static const String _channelId = 'carfix_urgent_alerts';
+  static const String _channelName = 'CARfix Urgent Alerts';
   static const String _channelDesc =
-      'Booking updates, partner approvals, and part hold alerts';
+      'Urgent booking, approval, and part hold alerts';
 
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
@@ -59,6 +59,10 @@ class PushNotificationService {
         _channelName,
         description: _channelDesc,
         importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        enableLights: true,
+        audioAttributesUsage: AudioAttributesUsage.notification,
       );
       await _localNotifications
           .resolvePlatformSpecificImplementation<
@@ -129,7 +133,13 @@ class PushNotificationService {
           _channelName,
           channelDescription: _channelDesc,
           importance: Importance.max,
-          priority: Priority.high,
+          priority: Priority.max,
+          playSound: true,
+          enableVibration: true,
+          enableLights: true,
+          visibility: NotificationVisibility.public,
+          category: AndroidNotificationCategory.status,
+          ticker: 'CARfix Urgent Alert',
           icon: '@mipmap/ic_launcher',
         ),
       ),

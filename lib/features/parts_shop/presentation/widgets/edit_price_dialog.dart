@@ -56,7 +56,7 @@ class _EditPriceDialogState extends State<EditPriceDialog> {
     final parsed =
         double.tryParse(_priceController.text.trim().replaceAll(',', '.'));
     if (parsed == null || parsed <= 0) {
-      setState(() => _errorMessage = 'Please enter a valid price above \$0.');
+      setState(() => _errorMessage = 'Please enter a valid price above 0 DZD.');
       return;
     }
 
@@ -74,7 +74,7 @@ class _EditPriceDialogState extends State<EditPriceDialog> {
           SnackBar(
             backgroundColor: AppColors.surfaceContainerHighest,
             content: Text(
-              'Updated shop price to \$${parsed.toStringAsFixed(2)}',
+              'Updated shop price to ${parsed.toStringAsFixed(0)} DZD',
               style: const TextStyle(color: AppColors.onSurface),
             ),
           ),
@@ -181,7 +181,7 @@ class _EditPriceDialogState extends State<EditPriceDialog> {
             const SizedBox(height: 16),
 
             const Text(
-              'Walk-in Counter Retail Rate (\$ USD)',
+              'Walk-in Counter Retail Rate (DZD)',
               style: TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 12,
@@ -199,7 +199,7 @@ class _EditPriceDialogState extends State<EditPriceDialog> {
                 fontWeight: FontWeight.bold,
               ),
               decoration: InputDecoration(
-                prefixText: '\$ ',
+                prefixText: 'DZD ',
                 prefixStyle: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 20,

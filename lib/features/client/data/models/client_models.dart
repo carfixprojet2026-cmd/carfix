@@ -163,6 +163,7 @@ class OilBrandItem {
   final String oilsCountLabel;
   final bool isRecommended;
   final Color? accentColor;
+  final String? logoUrl;
 
   const OilBrandItem({
     required this.id,
@@ -172,6 +173,7 @@ class OilBrandItem {
     required this.oilsCountLabel,
     this.isRecommended = false,
     this.accentColor,
+    this.logoUrl,
   });
 }
 
@@ -182,6 +184,7 @@ class OilFormulaItem {
   final String viscosity;
   final String badge;
   final bool isOemRecommended;
+  final String? imageUrl;
 
   const OilFormulaItem({
     required this.id,
@@ -190,6 +193,7 @@ class OilFormulaItem {
     required this.viscosity,
     required this.badge,
     this.isOemRecommended = false,
+    this.imageUrl,
   });
 }
 

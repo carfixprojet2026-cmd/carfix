@@ -221,8 +221,7 @@ class GarageRequestsScreen extends StatelessWidget {
     GarageAppointmentModel req,
     int index,
   ) {
-    final whole = req.price.floor();
-    final cents = ((req.price - whole) * 100).round().toString().padLeft(2, '0');
+    final whole = req.price.round().toString();
     final icons = [
       Icons.sports_motorsports_outlined,
       Icons.speed_rounded,
@@ -328,16 +327,16 @@ class GarageRequestsScreen extends StatelessWidget {
                     text: TextSpan(
                       children: [
                         TextSpan(
-                          text: '\$$whole',
+                          text: whole,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        TextSpan(
-                          text: '.$cents',
-                          style: const TextStyle(
+                        const TextSpan(
+                          text: ' DZD',
+                          style: TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

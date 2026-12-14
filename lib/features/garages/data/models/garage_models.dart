@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:carfix/core/constants/firebase_constants.dart';
 
 class GarageProfileModel {
@@ -203,24 +204,55 @@ class GarageAppointmentModel {
     Map<String, dynamic> map,
     String docId,
   ) {
+    final vehicleMap = map['vehicle'] is Map
+        ? Map<String, dynamic>.from(map['vehicle'] as Map)
+        : null;
+    final resolvedCustomerName =
+        (map['customer_name'] as String?)?.trim().isNotEmpty == true
+            ? map['customer_name'] as String
+            : (map['client_name'] as String?)?.trim().isNotEmpty == true
+                ? map['client_name'] as String
+                : 'Customer';
+    final resolvedPhone =
+        (map['customer_phone'] as String?)?.trim().isNotEmpty == true
+            ? map['customer_phone'] as String
+            : (map['client_phone'] as String?) ?? '';
+    final resolvedVehicle =
+        (map['vehicle_name'] as String?)?.trim().isNotEmpty == true
+            ? map['vehicle_name'] as String
+            : (vehicleMap?['model'] as String?) ?? '';
+    final resolvedDetail =
+        (map['service_detail'] as String?)?.trim().isNotEmpty == true
+            ? map['service_detail'] as String
+            : (map['notes'] as String?) ?? '';
+    final resolvedTime =
+        (map['scheduled_time'] as String?)?.trim().isNotEmpty == true
+            ? map['scheduled_time'] as String
+            : (map['time_slot'] as String?) ?? '10:00 AM';
+    final rawDate = map['scheduled_date'] ?? map['scheduled_at'];
+    DateTime? parsedDate;
+    if (rawDate is Timestamp) {
+      parsedDate = rawDate.toDate();
+    } else if (rawDate is String) {
+      parsedDate = DateTime.tryParse(rawDate);
+    }
+
     return GarageAppointmentModel(
       id: docId,
-      customerName: map['customer_name'] as String? ?? 'Customer',
-      customerPhone: map['customer_phone'] as String? ?? '',
-      vehicleName: map['vehicle_name'] as String? ?? '',
+      customerName: resolvedCustomerName,
+      customerPhone: resolvedPhone,
+      vehicleName: resolvedVehicle,
       serviceType:
           map['service_type'] as String? ?? FirebaseConstants.serviceOilChange,
-      serviceDetail: map['service_detail'] as String? ?? '',
-      scheduledTime: map['scheduled_time'] as String? ?? '10:00 AM',
+      serviceDetail: resolvedDetail,
+      scheduledTime: resolvedTime,
       scheduledDayLabel: map['scheduled_day_label'] as String? ?? 'Today',
       bayLabel: map['bay_label'] as String? ?? 'BAY 01',
-      price: (map[FirebaseConstants.fieldPrice] as num?)?.toDouble() ?? 89.0,
-      status: map['status'] as String? ?? FirebaseConstants.statusConfirmed,
+      price: (map[FirebaseConstants.fieldPrice] as num?)?.toDouble() ?? 0.0,
+      status: map['status'] as String? ?? FirebaseConstants.statusPending,
       badgeTag: map['badge_tag'] as String?,
       diagnosticNotes: map['diagnostic_notes'] as String?,
-      scheduledDate: map['scheduled_date'] != null
-          ? DateTime.tryParse(map['scheduled_date'] as String)
-          : null,
+      scheduledDate: parsedDate,
     );
   }
 

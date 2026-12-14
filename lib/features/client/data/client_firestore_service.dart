@@ -198,6 +198,7 @@ class ClientFirestoreService {
           oilsCountLabel: '$count ${count == 1 ? 'Oil' : 'Oils'}',
           isRecommended: isOem,
           accentColor: isOem ? AppColors.primaryOrange : AppColors.primaryTint,
+          logoUrl: data['logo_url'] as String? ?? data['image_url'] as String?,
         );
       }).toList();
     });
@@ -223,6 +224,7 @@ class ClientFirestoreService {
           viscosity: viscosity,
           badge: tag.toUpperCase(),
           isOemRecommended: tag.toUpperCase().contains('OEM'),
+          imageUrl: data['image_url'] as String? ?? data['logo_url'] as String?,
         );
       }).toList();
     });
@@ -233,7 +235,7 @@ class ClientFirestoreService {
   // ---------------------------------------------------------------------------
   Stream<List<ClientGarageShop>> streamGarages({
     required List<String> garageTypes,
-    double defaultPrice = 89.0,
+    double defaultPrice = 0.0,
     String defaultSpecialty = 'CERTIFIED SPECIALIST',
   }) {
     return _db
@@ -259,7 +261,8 @@ class ClientFirestoreService {
             'Not listed';
         final priceRaw = data[FirebaseConstants.fieldPrice] ??
             data['oil_change_price'] ??
-            data['scanner_price'];
+            data['scanner_price'] ??
+            data['scanner_diagnostic_rate'];
         final price =
             priceRaw is num ? priceRaw.toDouble() : defaultPrice;
         final ratingRaw = data[FirebaseConstants.fieldRating];

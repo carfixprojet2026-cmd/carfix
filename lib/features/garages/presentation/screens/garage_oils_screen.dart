@@ -380,7 +380,7 @@ class GarageOilsScreen extends StatelessWidget {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          '\$${oil.price.toStringAsFixed(2)}',
+                          '${oil.price.toStringAsFixed(0)} DZD',
                           style: TextStyle(
                             color: isPremium
                                 ? AppColors.primaryOrange
@@ -472,7 +472,7 @@ class GarageOilsScreen extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
               decoration: InputDecoration(
-                prefixText: '\$ ',
+                prefixText: 'DZD ',
                 prefixStyle: const TextStyle(
                   color: AppColors.primaryOrange,
                   fontSize: 18,

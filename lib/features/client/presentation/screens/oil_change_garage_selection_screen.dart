@@ -93,7 +93,7 @@ class _OilChangeGarageSelectionScreenState
       body: StreamBuilder<List<ClientGarageShop>>(
         stream: ClientFirestoreService.instance.streamGarages(
           garageTypes: const ['oil_change', 'oil_and_scanner', 'both'],
-          defaultPrice: 89.0,
+          defaultPrice: 0.0,
           defaultSpecialty: 'CERTIFIED OIL SPECIALIST',
         ),
         builder: (context, snapshot) {
@@ -416,7 +416,9 @@ class _OilChangeGarageSelectionScreenState
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
                                   Text(
-                                    '${garage.price.toStringAsFixed(0)} DZD',
+                                    garage.price > 0
+                                        ? '${garage.price.toStringAsFixed(0)} DZD'
+                                        : 'Quote in Bay',
                                     style: const TextStyle(
                                       color: AppColors.primaryOrange,
                                       fontSize: 18,

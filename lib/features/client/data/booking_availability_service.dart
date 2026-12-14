@@ -400,20 +400,31 @@ class BookingAvailabilityService {
           .add({
         'client_id': session.userId ?? 'guest_driver',
         'client_name': session.displayName,
-        'client_phone': session.phone ?? '+1 (310) 555-0100',
+        'customer_name': session.displayName,
+        'client_phone': session.phone ?? '',
+        'customer_phone': session.phone ?? '',
         'garage_id': garageId,
         'garage_name': garageName,
         'service_type': serviceType,
+        'service_detail': notes != null && notes.isNotEmpty
+            ? notes
+            : (isOil
+                ? 'Synthetic Oil & Filter Service'
+                : 'OEM Diagnostic Inspection'),
         'scheduled_at': scheduledDt.toIso8601String(),
+        'scheduled_date': scheduledDt.toIso8601String(),
+        'scheduled_day_label': formatShortDate(day),
+        'scheduled_time': timeSlot,
         'time_slot': timeSlot,
         'price': price,
+        'vehicle_name': session.vehicleModel,
         'vehicle': {
           'make': session.vehicleModel.split(' ').first,
           'model': session.vehicleModel,
           'year': int.tryParse(session.vehicleYear) ?? 2022,
           'license_plate': session.vehiclePlate,
         },
-        'status': FirebaseConstants.statusConfirmed,
+        'status': FirebaseConstants.statusPending,
         'notes': notes ?? '',
         FirebaseConstants.fieldCreatedAt: FieldValue.serverTimestamp(),
         FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),

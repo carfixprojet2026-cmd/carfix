@@ -21,6 +21,7 @@ class GarageService extends ChangeNotifier {
   List<GarageOilItemModel> _oils = [];
   List<GarageScannerItemModel> _scanners = [];
   String? _syncedGarageId;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _aptSub;
   bool get hasSyncedFirestore => _syncedGarageId == _activeGarageId;
 
   GarageProfileModel get profile => _profile;
@@ -223,13 +224,19 @@ class GarageService extends ChangeNotifier {
             .toList();
       }
 
-      final aptSnap = await _firestore
+      await _aptSub?.cancel();
+      _aptSub = _firestore
           .collection(FirebaseConstants.colAppointments)
-          .where('garage_id', isEqualTo: _activeGarageId)
-          .get();
-      _appointments = aptSnap.docs
-          .map((d) => GarageAppointmentModel.fromMap(d.data(), d.id))
-          .toList();
+          .where('garage_id', isEqualTo: targetId)
+          .snapshots()
+          .listen((aptSnap) {
+        _appointments = aptSnap.docs
+            .map((d) => GarageAppointmentModel.fromMap(d.data(), d.id))
+            .toList();
+        notifyListeners();
+      }, onError: (e) {
+        debugPrint('GarageService appointments stream note: $e');
+      });
 
       notifyListeners();
     } catch (e) {
@@ -379,6 +386,7 @@ class GarageService extends ChangeNotifier {
     notifyListeners();
     try {
       await _garageDoc.collection('oils').doc(oilId).set(_oils[idx].toMap(), SetOptions(merge: true));
+      await _syncBaseOilPriceToGarage();
     } catch (_) {}
   }
 
@@ -389,6 +397,7 @@ class GarageService extends ChangeNotifier {
     notifyListeners();
     try {
       await _garageDoc.collection('oils').doc(oilId).set(_oils[idx].toMap(), SetOptions(merge: true));
+      await _syncBaseOilPriceToGarage();
     } catch (_) {}
   }
 
@@ -401,7 +410,22 @@ class GarageService extends ChangeNotifier {
     notifyListeners();
     try {
       await _garageDoc.collection('oils').doc(item.id).set(item.toMap());
+      await _syncBaseOilPriceToGarage();
     } catch (_) {}
+  }
+
+  Future<void> _syncBaseOilPriceToGarage() async {
+    final enabledPrices = _oils
+        .where((o) => o.isEnabled && o.price > 0)
+        .map((o) => o.price)
+        .toList();
+    if (enabledPrices.isEmpty) return;
+    enabledPrices.sort();
+    final minPrice = enabledPrices.first;
+    await _garageDoc.set({
+      FirebaseConstants.fieldPrice: minPrice,
+      'oil_change_price': minPrice,
+    }, SetOptions(merge: true));
   }
 
   Future<void> toggleScannerItem(String scannerId, bool isEnabled) async {
@@ -458,10 +482,15 @@ class GarageService extends ChangeNotifier {
     );
     notifyListeners();
     try {
+      final map = _profile.toMap();
+      if (scannerDiagnosticRate != null && scannerDiagnosticRate > 0) {
+        map['scanner_price'] = scannerDiagnosticRate;
+        map[FirebaseConstants.fieldPrice] = scannerDiagnosticRate;
+      }
       await _firestore
           .collection(FirebaseConstants.colGarages)
           .doc(_activeGarageId)
-          .set(_profile.toMap(), SetOptions(merge: true));
+          .set(map, SetOptions(merge: true));
       if (_activeGarageId != _defaultGarageId) {
         await _firestore
             .collection(FirebaseConstants.colUsers)
@@ -506,10 +535,15 @@ class GarageService extends ChangeNotifier {
     );
     notifyListeners();
     try {
+      final map = _profile.toMap();
+      if (scannerDiagnosticRate != null && scannerDiagnosticRate > 0) {
+        map['scanner_price'] = scannerDiagnosticRate;
+        map[FirebaseConstants.fieldPrice] = scannerDiagnosticRate;
+      }
       await _firestore
           .collection(FirebaseConstants.colGarages)
           .doc(_activeGarageId)
-          .set(_profile.toMap(), SetOptions(merge: true));
+          .set(map, SetOptions(merge: true));
     } catch (e) {
       debugPrint('GarageService preferences save note: $e');
     }

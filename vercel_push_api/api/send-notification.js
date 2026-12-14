@@ -107,9 +107,14 @@ module.exports = async (req, res) => {
       data: stringData,
       android: {
         priority: 'high',
+        ttl: 3600 * 1000,
         notification: {
-          channelId: 'carfix_alerts',
+          channelId: 'carfix_urgent_alerts',
           sound: 'default',
+          defaultSound: true,
+          defaultVibrateTimings: true,
+          notificationPriority: 'PRIORITY_MAX',
+          visibility: 'PUBLIC',
         },
       },
     });

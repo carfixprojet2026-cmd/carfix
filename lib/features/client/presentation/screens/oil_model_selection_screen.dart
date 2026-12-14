@@ -364,12 +364,13 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
                     ],
                   ),
 
-                  // Center Stylized Oil Bottle Graphic (No external 403 URL)
+                  // Center Oil Formula Image or Stylized Bottle Graphic
                   Expanded(
                     child: Center(
                       child: Container(
-                        width: 72,
-                        height: 76,
+                        width: 80,
+                        height: 80,
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
@@ -386,28 +387,15 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
                                 : AppColors.borderSlate.withValues(alpha: 0.5),
                           ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.oil_barrel_rounded,
-                              color: isOem || formula.badge == 'RACE'
-                                  ? AppColors.primaryOrange
-                                  : AppColors.textSecondary,
-                              size: 32,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              widget.selectedBrand.shortCode,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.0,
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: formula.imageUrl != null &&
+                                formula.imageUrl!.isNotEmpty
+                            ? Image.network(
+                                formula.imageUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    _buildFallbackOilGraphic(isOem, formula),
+                              )
+                            : _buildFallbackOilGraphic(isOem, formula),
                       ),
                     ),
                   ),
@@ -449,6 +437,31 @@ class _OilModelSelectionScreenState extends State<OilModelSelectionScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildFallbackOilGraphic(bool isOem, OilFormulaItem formula) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.oil_barrel_rounded,
+          color: isOem || formula.badge == 'RACE'
+              ? AppColors.primaryOrange
+              : AppColors.textSecondary,
+          size: 32,
+        ),
+        const SizedBox(height: 3),
+        Text(
+          widget.selectedBrand.shortCode,
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.0,
+          ),
+        ),
+      ],
     );
   }
 }
