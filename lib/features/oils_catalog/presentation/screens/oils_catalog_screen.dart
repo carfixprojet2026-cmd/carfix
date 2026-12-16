@@ -164,13 +164,6 @@ class _OilsCatalogScreenState extends State<OilsCatalogScreen> {
                               isHighlighted: true,
                             ),
                           ),
-                          Expanded(
-                            child: _buildTelemetryTile(
-                              label: 'GARAGES',
-                              value: '89',
-                              isHighlighted: false,
-                            ),
-                          ),
                         ],
                       ),
                     ),
