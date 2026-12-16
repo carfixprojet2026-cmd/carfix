@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
 import 'package:carfix/features/garages/data/models/garage_models.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
+import 'package:carfix/features/oils_catalog/data/models/oil_brand_model.dart';
 import 'package:carfix/features/oils_catalog/data/models/oil_formula_model.dart';
 import 'package:carfix/features/oils_catalog/data/services/oils_catalog_service.dart';
 
@@ -12,42 +13,6 @@ class GarageOilsScreen extends StatelessWidget {
     super.key,
     this.onOpenSettings,
   });
-
-  static const List<GarageOilItemModel> _catalogTemplates = [
-    GarageOilItemModel(
-      id: 'cat_royal_purple_5w30',
-      brand: 'ROYAL PURPLE',
-      specBadge: 'Synerlec®',
-      title: 'Royal Purple HMX 5W-30 Synthetic',
-      viscosity: '5W-30',
-      approvals: 'High Mileage API SP / ILSAC GF-6A',
-      price: 92.0,
-      priceNote: 'incl. filter',
-      isEnabled: true,
-    ),
-    GarageOilItemModel(
-      id: 'cat_shell_0w20',
-      brand: 'SHELL',
-      specBadge: 'PurePlus',
-      title: 'Shell Helix Ultra 0W-20',
-      viscosity: '0W-20',
-      approvals: 'API SP • ACEA C5 Low SAPS',
-      price: 84.0,
-      priceNote: 'incl. filter',
-      isEnabled: true,
-    ),
-    GarageOilItemModel(
-      id: 'cat_amsoil_5w40',
-      brand: 'AMSOIL',
-      specBadge: 'Euro Formula',
-      title: 'AMSOIL European Car 5W-40',
-      viscosity: '5W-40',
-      approvals: 'VW 502.00 / 505.00, BMW LL-01',
-      price: 105.0,
-      priceNote: 'premium',
-      isEnabled: true,
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -403,34 +368,57 @@ class GarageOilsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              OutlinedButton.icon(
-                onPressed: () => _showEditPriceDialog(context, oil),
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 14,
-                  color: AppColors.primaryTint,
-                ),
-                label: const Text(
-                  'Edit Price',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _showEditPriceDialog(context, oil),
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      size: 14,
+                      color: AppColors.primaryTint,
+                    ),
+                    label: const Text(
+                      'Edit Price',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: AppColors.surfaceContainer,
+                      side: BorderSide(
+                        color: AppColors.borderSlate.withValues(alpha: 0.7),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
                   ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: AppColors.surfaceContainer,
-                  side: BorderSide(
-                    color: AppColors.borderSlate.withValues(alpha: 0.7),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Remove oil',
+                    onPressed: () => GarageService.instance.removeOil(oil.id),
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.surfaceContainer,
+                      side: BorderSide(
+                        color: AppColors.borderSlate.withValues(alpha: 0.7),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: AppColors.error,
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+                ],
               ),
             ],
           ),
@@ -521,120 +509,397 @@ class GarageOilsScreen extends StatelessWidget {
   ) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => StreamBuilder<List<OilFormulaModel>>(
-        stream: OilsCatalogService().getAllFormulasStream(),
-        builder: (context, snapshot) {
-          final firebaseTemplates = (snapshot.data ?? []).map((f) => GarageOilItemModel(
-                id: f.id,
-                brand: f.brandName.toUpperCase(),
-                specBadge: f.categoryTag,
-                title: f.title,
-                viscosity: f.viscosity,
-                approvals: f.oemSpecs,
-                price: 89.0,
-                priceNote: 'incl. filter',
-                isEnabled: true,
-              ));
-          final pool = firebaseTemplates.isNotEmpty ? firebaseTemplates.toList() : _catalogTemplates;
-          final available = pool.where(
-            (c) => !currentOils.any((o) => o.id == c.id || o.title.toLowerCase() == c.title.toLowerCase()),
-          ).toList();
+      builder: (ctx) => _AddOilCatalogSheet(currentOils: currentOils),
+    );
+  }
+}
 
-          return SafeArea(
+class _AddOilCatalogSheet extends StatefulWidget {
+  final List<GarageOilItemModel> currentOils;
+
+  const _AddOilCatalogSheet({required this.currentOils});
+
+  @override
+  State<_AddOilCatalogSheet> createState() => _AddOilCatalogSheetState();
+}
+
+class _AddOilCatalogSheetState extends State<_AddOilCatalogSheet> {
+  final OilsCatalogService _catalogService = OilsCatalogService();
+  OilBrandModel? _selectedBrand;
+
+  Future<void> _promptPriceAndAdd(OilFormulaModel formula) async {
+    final controller = TextEditingController(text: '4500');
+    final price = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Set Rate • ${formula.brandName}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${formula.title} (${formula.viscosity})',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+              decoration: InputDecoration(
+                prefixText: 'DZD ',
+                prefixStyle: const TextStyle(
+                  color: AppColors.primaryOrange,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+                filled: true,
+                fillColor: AppColors.surfaceCharcoal,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: AppColors.borderSlate),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final parsed = double.tryParse(controller.text.trim());
+              if (parsed != null && parsed > 0) {
+                Navigator.pop(ctx, parsed);
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryOrange,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Add Oil'),
+          ),
+        ],
+      ),
+    );
+
+    if (price == null || !mounted) return;
+    final item = GarageOilItemModel(
+      id: formula.id,
+      brand: formula.brandName.toUpperCase(),
+      specBadge: formula.categoryTag,
+      title: formula.title,
+      viscosity: formula.viscosity,
+      approvals: formula.oemSpecs,
+      price: price,
+      priceNote: 'incl. filter',
+      isEnabled: true,
+    );
+    await GarageService.instance.addOilFromCatalog(item);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.of(context).size.height * 0.78;
+    return Container(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Add Oil from Master Catalog',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Select a verified formula to offer in your garage.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-              ),
-              const SizedBox(height: 16),
-              if (available.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: Text(
-                      'All catalog formulas are already in your inventory.',
-                      style: TextStyle(color: AppColors.textMuted),
-                    ),
-                  ),
-                )
-              else
-                ...available.map(
-                  (item) => Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceContainer,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.borderSlate.withValues(alpha: 0.6),
+              Row(
+                children: [
+                  if (_selectedBrand != null) ...[
+                    InkWell(
+                      onTap: () => setState(() => _selectedBrand = null),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_back_ios_new,
+                          color: Colors.white,
+                          size: 16,
+                        ),
                       ),
                     ),
-                    child: Row(
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${item.brand} • ${item.viscosity}',
-                                style: const TextStyle(
-                                  color: AppColors.primaryTint,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                item.title,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
+                        Text(
+                          _selectedBrand == null
+                              ? 'Select Oil Brand / Category'
+                              : _selectedBrand!.name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        ElevatedButton(
-                          onPressed: () {
-                            GarageService.instance.addOilFromCatalog(item);
-                            Navigator.pop(ctx);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryOrange,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                        const SizedBox(height: 2),
+                        Text(
+                          _selectedBrand == null
+                              ? 'Choose an oil brand from the database first.'
+                              : 'Select a verified oil formula to add to your garage.',
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
                           ),
-                          child: const Text('Add'),
                         ),
                       ],
                     ),
                   ),
-                ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Flexible(
+                child: _selectedBrand == null
+                    ? _buildBrandsList()
+                    : _buildFormulasList(_selectedBrand!),
+              ),
             ],
           ),
         ),
-      );
-        },
       ),
+    );
+  }
+
+  Widget _buildBrandsList() {
+    return StreamBuilder<List<OilBrandModel>>(
+      stream: _catalogService.getBrandsStream(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            ),
+          );
+        }
+        final brands = snapshot.data ?? [];
+        if (brands.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                'No oil brands available in database yet.',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+            ),
+          );
+        }
+        return ListView.separated(
+          shrinkWrap: true,
+          itemCount: brands.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final brand = brands[index];
+            return InkWell(
+              onTap: () => setState(() => _selectedBrand = brand),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.borderSlate.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceCharcoal,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: brand.logoUrl != null && brand.logoUrl!.isNotEmpty
+                          ? Image.network(
+                              brand.logoUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.water_drop_rounded,
+                                color: AppColors.primaryOrange,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.water_drop_rounded,
+                              color: AppColors.primaryOrange,
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            brand.name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${brand.manufacturer} • ${brand.oilCount} formulas',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildFormulasList(OilBrandModel brand) {
+    return StreamBuilder<List<OilFormulaModel>>(
+      stream: _catalogService.getFormulasForBrandStream(brand.id),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primaryOrange),
+            ),
+          );
+        }
+        final formulas = (snapshot.data ?? []).where((f) {
+          return !widget.currentOils.any(
+            (o) => o.id == f.id || o.title.toLowerCase() == f.title.toLowerCase(),
+          );
+        }).toList();
+
+        if (formulas.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                'All formulas in this category are already in your inventory.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+            ),
+          );
+        }
+
+        return ListView.separated(
+          shrinkWrap: true,
+          itemCount: formulas.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final f = formulas[index];
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainer,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.borderSlate.withValues(alpha: 0.6),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${f.brandName.toUpperCase()} • ${f.viscosity}',
+                          style: const TextStyle(
+                            color: AppColors.primaryTint,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          f.title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (f.oemSpecs.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            f.oemSpecs,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () => _promptPriceAndAdd(f),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryOrange,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    child: const Text('Add'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/algeria_wilayas.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/wilaya_picker_sheet.dart';
 import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
+import 'client_home_shell.dart';
 
 class PartsPickupScreen extends StatefulWidget {
   final PartItem? selectedPart;
@@ -114,7 +116,15 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
                 backgroundColor: AppColors.primaryOrange,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (_) => const ClientHomeShell(initialTabIndex: 0),
+                  ),
+                  (route) => false,
+                );
+              },
               child: const Text('OK'),
             ),
           ],
@@ -154,8 +164,13 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
         subtitle: session.vehicleModel,
       ),
       body: StreamBuilder<List<ClientGarageShop>>(
-        stream: ClientFirestoreService.instance
-            .streamPartsShops(fallbackPrice: partPrice),
+        stream: widget.selectedPart != null
+            ? ClientFirestoreService.instance.streamPartsShopsForPart(
+                partId: widget.selectedPart!.id,
+                fallbackPrice: partPrice,
+              )
+            : ClientFirestoreService.instance
+                .streamPartsShops(fallbackPrice: partPrice),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
@@ -431,14 +446,8 @@ class _PartsPickupScreenState extends State<PartsPickupScreen> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Calling ${shop.phone}...'),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                                },
+                                onPressed: () =>
+                                    launchPhoneDialer(context, shop.phone),
                               ),
                             ),
                           ),

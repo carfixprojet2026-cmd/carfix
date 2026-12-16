@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/features/parts_catalog/data/models/part_category_model.dart';
 import 'package:carfix/features/parts_catalog/data/models/spare_part_model.dart';
+import 'package:carfix/features/parts_catalog/data/services/parts_catalog_service.dart';
 import 'package:carfix/features/parts_shop/data/services/shop_inventory_service.dart';
 
 class LinkMasterPartSheet extends StatefulWidget {
@@ -35,8 +37,10 @@ class LinkMasterPartSheet extends StatefulWidget {
 
 class _LinkMasterPartSheetState extends State<LinkMasterPartSheet> {
   final TextEditingController _searchController = TextEditingController();
+  final PartsCatalogService _catalogService = PartsCatalogService();
   String _query = '';
   late Set<String> _linkedIds;
+  PartCategoryModel? _selectedCategory;
 
   @override
   void initState() {
@@ -115,23 +119,48 @@ class _LinkMasterPartSheetState extends State<LinkMasterPartSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  if (_selectedCategory != null) ...[
+                    InkWell(
+                      onTap: () {
+                        _searchController.clear();
+                        setState(() => _selectedCategory = null);
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.arrow_back_ios_new,
+                            color: AppColors.onSurface, size: 15),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'MASTER ADMIN CATALOG',
-                          style: TextStyle(
+                          _selectedCategory == null
+                              ? 'MASTER ADMIN CATALOG'
+                              : 'CATEGORY PARTS',
+                          style: const TextStyle(
                             color: AppColors.primaryTint,
                             fontSize: 10.5,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1.0,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          'Available Parts to Link',
-                          style: TextStyle(
+                          _selectedCategory == null
+                              ? 'Select Part Category'
+                              : _selectedCategory!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
                             color: AppColors.onSurface,
                             fontSize: 19,
                             fontWeight: FontWeight.w600,
@@ -169,7 +198,9 @@ class _LinkMasterPartSheetState extends State<LinkMasterPartSheet> {
                   style:
                       const TextStyle(color: AppColors.onSurface, fontSize: 13),
                   decoration: InputDecoration(
-                    hintText: 'Search Master OEM / Aftermarket...',
+                    hintText: _selectedCategory == null
+                        ? 'Search categories...'
+                        : 'Search parts in ${_selectedCategory!.name}...',
                     hintStyle: const TextStyle(
                         color: AppColors.textMuted, fontSize: 12.5),
                     prefixIcon: const Icon(Icons.search,
@@ -188,68 +219,209 @@ class _LinkMasterPartSheetState extends State<LinkMasterPartSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Master Catalog Items Stream
+              // Category Picker -> Parts Stream
               Flexible(
-                child: StreamBuilder<List<SparePartModel>>(
-                  stream: widget.service.getMasterCatalogStream(),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting &&
-                        !snapshot.hasData) {
-                      return const Padding(
-                        padding: EdgeInsets.all(32.0),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                              color: AppColors.primaryOrange),
-                        ),
-                      );
-                    }
-
-                    final allMaster = snapshot.data ?? [];
-                    final filtered = allMaster.where((part) {
-                      if (_query.isEmpty) return true;
-                      return part.partName.toLowerCase().contains(_query) ||
-                          part.partNumber.toLowerCase().contains(_query) ||
-                          part.category.toLowerCase().contains(_query) ||
-                          part.fitment.toLowerCase().contains(_query);
-                    }).toList();
-
-                    if (filtered.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 32.0),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.inventory_2_outlined,
-                                  color: AppColors.textMuted, size: 36),
-                              const SizedBox(height: 8),
-                              Text(
-                                allMaster.isEmpty
-                                    ? 'No parts added in Master Admin Catalog yet.'
-                                    : 'No catalog parts match "$_query"',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                    color: AppColors.textMuted, fontSize: 13),
+                child: _selectedCategory == null
+                    ? StreamBuilder<List<PartCategoryModel>>(
+                        stream: _catalogService.getCategoriesStream(),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState ==
+                                  ConnectionState.waiting &&
+                              !snapshot.hasData) {
+                            return const Padding(
+                              padding: EdgeInsets.all(32.0),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                    color: AppColors.primaryOrange),
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
+                            );
+                          }
 
-                    return ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: filtered.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final part = filtered[index];
-                        final isAlreadyLinked = _linkedIds.contains(part.id);
-                        return _buildMasterPartTile(part, isAlreadyLinked);
-                      },
-                    );
-                  },
-                ),
+                          final allCategories = snapshot.data ?? [];
+                          final filteredCats = allCategories.where((cat) {
+                            if (_query.isEmpty) return true;
+                            return cat.name.toLowerCase().contains(_query) ||
+                                cat.description.toLowerCase().contains(_query);
+                          }).toList();
+
+                          if (filteredCats.isEmpty) {
+                            return Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 32.0),
+                              child: Center(
+                                child: Text(
+                                  allCategories.isEmpty
+                                      ? 'No part categories in database yet.'
+                                      : 'No categories match "$_query"',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      color: AppColors.textMuted, fontSize: 13),
+                                ),
+                              ),
+                            );
+                          }
+
+                          return ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: filteredCats.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final cat = filteredCats[index];
+                              return InkWell(
+                                onTap: () {
+                                  _searchController.clear();
+                                  setState(() => _selectedCategory = cat);
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceContainerLow,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppColors.borderSlate
+                                          .withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.surfaceContainer,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: cat.imageUrl != null &&
+                                                cat.imageUrl!.isNotEmpty
+                                            ? Image.network(
+                                                cat.imageUrl!,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) =>
+                                                    const Icon(
+                                                  Icons.category_outlined,
+                                                  color:
+                                                      AppColors.primaryOrange,
+                                                  size: 20,
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.category_outlined,
+                                                color: AppColors.primaryOrange,
+                                                size: 20,
+                                              ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              cat.name,
+                                              style: const TextStyle(
+                                                color: AppColors.onSurface,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${cat.partsCount} parts • ${cat.description}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: AppColors.textMuted,
+                                                fontSize: 11.5,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      )
+                    : StreamBuilder<List<SparePartModel>>(
+                        stream: _catalogService
+                            .getPartsForCategoryStream(_selectedCategory!.id),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState ==
+                                  ConnectionState.waiting &&
+                              !snapshot.hasData) {
+                            return const Padding(
+                              padding: EdgeInsets.all(32.0),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                    color: AppColors.primaryOrange),
+                              ),
+                            );
+                          }
+
+                          final allMaster = snapshot.data ?? [];
+                          final filtered = allMaster.where((part) {
+                            if (_query.isEmpty) return true;
+                            return part.partName
+                                    .toLowerCase()
+                                    .contains(_query) ||
+                                part.partNumber
+                                    .toLowerCase()
+                                    .contains(_query) ||
+                                part.fitment.toLowerCase().contains(_query);
+                          }).toList();
+
+                          if (filtered.isEmpty) {
+                            return Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 32.0),
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.inventory_2_outlined,
+                                        color: AppColors.textMuted, size: 36),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      allMaster.isEmpty
+                                          ? 'No parts in this category yet.'
+                                          : 'No catalog parts match "$_query"',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                          color: AppColors.textMuted,
+                                          fontSize: 13),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+
+                          return ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: filtered.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final part = filtered[index];
+                              final isAlreadyLinked =
+                                  _linkedIds.contains(part.id);
+                              return _buildMasterPartTile(
+                                  part, isAlreadyLinked);
+                            },
+                          );
+                        },
+                      ),
               ),
               const SizedBox(height: 14),
 

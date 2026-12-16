@@ -127,7 +127,7 @@ class _AddSystemDialogState extends State<AddSystemDialog> {
         );
       }
 
-      setState(() => _statusMessage = 'Saving to Firebase...');
+      setState(() => _statusMessage = 'Saving category...');
 
       final categoryId = name
           .toLowerCase()

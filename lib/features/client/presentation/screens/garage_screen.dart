@@ -1,6 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
+import '../../../../core/screens/notifications_screen.dart';
+import '../../../../core/services/cloudinary_service.dart';
 import '../../../../core/services/user_session.dart';
 import '../../data/booking_availability_service.dart';
 import '../../data/client_firestore_service.dart';
@@ -26,7 +30,6 @@ class GarageScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = UserSession.instance;
-    final vehicle = ClientSampleData.porsche911;
 
     return AnimatedBuilder(
       animation: session,
@@ -48,14 +51,18 @@ class GarageScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // 1. Hero Vehicle Card (or Add Vehicle prompt when none)
-                        _buildHeroVehicleCard(context, session, vehicle),
+                        _buildHeroVehicleCard(context, session),
                         const SizedBox(height: 22),
 
                         // 2. Active Booking Section
                         _buildActiveBookingSection(context),
                         const SizedBox(height: 24),
 
-                        // 3. Maintenance History Section
+                        // 3. Part Orders & Pickups Status Section
+                        _buildPartOrdersSection(context),
+                        const SizedBox(height: 24),
+
+                        // 4. Maintenance History Section
                         _buildMaintenanceHistorySection(context),
                       ],
                     ),
@@ -225,25 +232,25 @@ class GarageScreen extends StatelessWidget {
               size: 21,
             ),
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('All telemetry & booking notifications are up to date.'),
-                  duration: Duration(seconds: 2),
-                ),
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
               );
             },
           ),
 
           // Profile Avatar (opens full Profile Page)
-          SafeAvatar(
-            size: 32,
-            initials: session.initials,
-            imageUrl: session.avatarUrl,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ClientProfileScreen()),
-              );
-            },
+          AnimatedBuilder(
+            animation: session,
+            builder: (context, _) => SafeAvatar(
+              size: 32,
+              initials: session.initials,
+              imageUrl: session.avatarUrl,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ClientProfileScreen()),
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -256,7 +263,6 @@ class GarageScreen extends StatelessWidget {
   Widget _buildHeroVehicleCard(
     BuildContext context,
     UserSession session,
-    VehicleProfile vehicle,
   ) {
     final active = session.activeVehicle;
 
@@ -435,15 +441,97 @@ class GarageScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    active.displayName,
-                    style: const TextStyle(
-                      color: AppColors.onSurface,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      height: 1.15,
-                      letterSpacing: -0.5,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          active.displayName,
+                          style: const TextStyle(
+                            color: AppColors.onSurface,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _pickVehiclePhotoForExisting(
+                          context,
+                          session,
+                          session.selectedVehicleIndex,
+                        ),
+                        child: Container(
+                          width: 72,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.primaryOrange
+                                  .withValues(alpha: 0.45),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: active.imageUrl != null &&
+                                  active.imageUrl!.isNotEmpty
+                              ? Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.network(
+                                      active.imageUrl!,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.add_a_photo_outlined,
+                                        color: AppColors.primaryOrange,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: 4,
+                                      bottom: 4,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.65),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: const Icon(
+                                          Icons.camera_alt_outlined,
+                                          color: Colors.white,
+                                          size: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.add_a_photo_outlined,
+                                      color: AppColors.primaryOrange,
+                                      size: 18,
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Photo',
+                                      style: TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -464,11 +552,21 @@ class GarageScreen extends StatelessWidget {
       stream: ClientFirestoreService.instance.streamActiveBookings(session.userId),
       builder: (context, snapshot) {
         final remoteBookings = snapshot.data ?? const <AppointmentBooking>[];
-        final allBookings = remoteBookings.isNotEmpty
+        final rawBookings = remoteBookings.isNotEmpty
             ? remoteBookings
             : (isDemo
                 ? BookingAvailabilityService.instance.activeBookingsNotifier.value
                 : const <AppointmentBooking>[]);
+        final selectedCarName =
+            session.activeVehicle?.displayName.trim().toLowerCase() ?? '';
+        final allBookings = selectedCarName.isEmpty
+            ? const <AppointmentBooking>[]
+            : rawBookings.where((b) {
+                final bCar = b.vehicleName.trim().toLowerCase();
+                return bCar == selectedCarName ||
+                    bCar.contains(selectedCarName) ||
+                    selectedCarName.contains(bCar);
+              }).toList();
         final closestTwo = allBookings.take(2).toList();
 
         return Column(
@@ -821,6 +919,188 @@ class GarageScreen extends StatelessWidget {
   }
 
   // ---------------------------------------------------------------------------
+  // PART ORDERS & PICKUPS STATUS SECTION (Real-time Firestore stream)
+  // ---------------------------------------------------------------------------
+  Widget _buildPartOrdersSection(BuildContext context) {
+    final session = UserSession.instance;
+    return StreamBuilder<List<PartOrderItem>>(
+      stream: ClientFirestoreService.instance.streamClientPartOrders(session.userId),
+      builder: (context, snapshot) {
+        final orders = snapshot.data ?? const <PartOrderItem>[];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.inventory_2_outlined,
+                      color: AppColors.primaryOrange,
+                      size: 20,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'My Part Orders',
+                      style: TextStyle(
+                        color: AppColors.onSurface,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                ),
+                if (orders.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryOrange.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${orders.length} ${orders.length == 1 ? 'ORDER' : 'ORDERS'}',
+                      style: const TextStyle(
+                        color: AppColors.primaryOrange,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (orders.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.borderSlate.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: const Text(
+                  'No part orders yet. Reserve spare parts from Find Parts to track pickup status here.',
+                  style: TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12.5,
+                  ),
+                ),
+              )
+            else
+              ...orders.take(5).map((order) {
+                late final String statusLabel;
+                late final Color statusColor;
+                switch (order.status) {
+                  case 'held':
+                    statusLabel = 'READY FOR PICKUP';
+                    statusColor = AppColors.primaryOrange;
+                    break;
+                  case 'picked_up':
+                    statusLabel = 'PICKED UP';
+                    statusColor = AppColors.accentEmerald;
+                    break;
+                  case 'declined':
+                    statusLabel = 'DECLINED';
+                    statusColor = AppColors.error;
+                    break;
+                  default:
+                    statusLabel = 'PENDING SHOP';
+                    statusColor = AppColors.primaryTint;
+                }
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: statusColor.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${order.price.toStringAsFixed(0)} DZD',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        order.partName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              order.shopName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          if (order.pickupCode.isNotEmpty)
+                            Text(
+                              order.pickupCode,
+                              style: const TextStyle(
+                                color: AppColors.primaryTint,
+                                fontSize: 11,
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // MAINTENANCE HISTORY SECTION (Real-time Firestore stream)
   // ---------------------------------------------------------------------------
   Widget _buildMaintenanceHistorySection(BuildContext context) {
@@ -833,11 +1113,22 @@ class GarageScreen extends StatelessWidget {
       builder: (context, snapshot) {
         final remoteHistory =
             snapshot.data ?? const <MaintenanceRecordItem>[];
-        final allHistory = remoteHistory.isNotEmpty
+        final rawHistory = remoteHistory.isNotEmpty
             ? remoteHistory
             : (isDemo
                 ? ClientSampleData.maintenanceHistory
                 : const <MaintenanceRecordItem>[]);
+        final selectedCarName =
+            session.activeVehicle?.displayName.trim().toLowerCase() ?? '';
+        final allHistory = selectedCarName.isEmpty
+            ? const <MaintenanceRecordItem>[]
+            : rawHistory.where((h) {
+                final hCar = h.vehicleName.trim().toLowerCase();
+                if (hCar.isEmpty) return true;
+                return hCar == selectedCarName ||
+                    hCar.contains(selectedCarName) ||
+                    selectedCarName.contains(hCar);
+              }).toList();
         final recentTwo = allHistory.take(2).toList();
 
         return Column(
@@ -1296,153 +1587,336 @@ class GarageScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _pickVehiclePhotoForExisting(
+    BuildContext context,
+    UserSession session,
+    int vehicleIndex,
+  ) async {
+    final picker = ImagePicker();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined,
+                    color: AppColors.primaryOrange),
+                title: const Text('Choose from Gallery',
+                    style: TextStyle(color: Colors.white)),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined,
+                    color: AppColors.primaryOrange),
+                title: const Text('Take a Photo',
+                    style: TextStyle(color: Colors.white)),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null) return;
+
+    final picked = await picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 1000,
+    );
+    if (picked == null) return;
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Uploading car photo...'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+
+    final url = await CloudinaryService.uploadImage(
+      File(picked.path),
+      folder: 'vehicles',
+    );
+    if (url != null && url.isNotEmpty) {
+      await session.updateVehicleImage(vehicleIndex, url);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.accentEmerald,
+            content: Text('Car photo updated.'),
+          ),
+        );
+      }
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.error,
+          content: Text('Could not upload car photo. Try again.'),
+        ),
+      );
+    }
+  }
+
   void _showAddVehicleSheet(BuildContext context, UserSession session) {
     final makeCtrl = TextEditingController();
     final modelCtrl = TextEditingController();
     final yearCtrl = TextEditingController(text: '2023');
     final plateCtrl = TextEditingController();
     final vinCtrl = TextEditingController();
+    final picker = ImagePicker();
+    File? selectedPhoto;
+    bool isSaving = false;
 
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(ctx).viewInsets.bottom,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainer,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border.all(color: AppColors.borderSlate.withValues(alpha: 0.5)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
-          padding: const EdgeInsets.all(20),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'GARAGE REGISTRATION',
-                    style: TextStyle(
-                      color: AppColors.primaryOrange,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.0,
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainer,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(20)),
+              border: Border.all(
+                  color: AppColors.borderSlate.withValues(alpha: 0.5)),
+            ),
+            padding: const EdgeInsets.all(20),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'GARAGE REGISTRATION',
+                      style: TextStyle(
+                        color: AppColors.primaryOrange,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Add Car Information',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Add Car Information',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _vehicleInput(
-                          controller: makeCtrl,
-                          label: 'Make',
-                          hint: 'e.g. Porsche',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _vehicleInput(
-                          controller: yearCtrl,
-                          label: 'Year',
-                          hint: 'e.g. 2023',
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _vehicleInput(
-                    controller: modelCtrl,
-                    label: 'Model',
-                    hint: 'e.g. 911 Carrera 4S',
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _vehicleInput(
-                          controller: plateCtrl,
-                          label: 'License Plate',
-                          hint: 'e.g. 8XPR92',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _vehicleInput(
-                          controller: vinCtrl,
-                          label: 'VIN (Optional)',
-                          hint: '17-char VIN',
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryOrange,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: () {
-                        final make = makeCtrl.text.trim();
-                        final model = modelCtrl.text.trim();
-                        if (make.isEmpty && model.isEmpty) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(
-                              content: Text('Please enter your car make or model.'),
-                            ),
-                          );
-                          return;
-                        }
-                        final year = yearCtrl.text.trim().isNotEmpty
-                            ? yearCtrl.text.trim()
-                            : '2023';
-                        final plate = plateCtrl.text.trim().toUpperCase();
-                        final vin = vinCtrl.text.trim().toUpperCase();
-
-                        session.addVehicle(
-                          UserVehicle(
-                            id: 'veh_${DateTime.now().millisecondsSinceEpoch}',
-                            make: make,
-                            model: model.isNotEmpty ? model : make,
-                            year: year,
-                            generation: year,
-                            plate: plate,
-                            vin: vin,
+                    const SizedBox(height: 14),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: isSaving
+                          ? null
+                          : () async {
+                              final picked = await picker.pickImage(
+                                source: ImageSource.gallery,
+                                imageQuality: 80,
+                                maxWidth: 1000,
+                              );
+                              if (picked != null) {
+                                setSheetState(
+                                    () => selectedPhoto = File(picked.path));
+                              }
+                            },
+                      child: Container(
+                        height: 110,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.primaryOrange
+                                .withValues(alpha: 0.4),
                           ),
-                        );
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text(
-                        'SAVE CAR TO GARAGE',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
                         ),
+                        clipBehavior: Clip.antiAlias,
+                        child: selectedPhoto != null
+                            ? Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image.file(selectedPhoto!, fit: BoxFit.cover),
+                                  Positioned(
+                                    right: 8,
+                                    top: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.7),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: const Text(
+                                        'Change Photo',
+                                        style: TextStyle(
+                                            color: Colors.white, fontSize: 10.5),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.add_a_photo_outlined,
+                                    color: AppColors.primaryOrange,
+                                    size: 26,
+                                  ),
+                                  SizedBox(height: 6),
+                                  Text(
+                                    'Add Car Picture (Optional)',
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _vehicleInput(
+                            controller: makeCtrl,
+                            label: 'Make',
+                            hint: 'e.g. Renault',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _vehicleInput(
+                            controller: yearCtrl,
+                            label: 'Year',
+                            hint: 'e.g. 2023',
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _vehicleInput(
+                      controller: modelCtrl,
+                      label: 'Model',
+                      hint: 'e.g. Symbol 1.6',
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _vehicleInput(
+                            controller: plateCtrl,
+                            label: 'License Plate',
+                            hint: 'e.g. 01234-123-16',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _vehicleInput(
+                            controller: vinCtrl,
+                            label: 'VIN (Optional)',
+                            hint: '17-char VIN',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryOrange,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                                final make = makeCtrl.text.trim();
+                                final model = modelCtrl.text.trim();
+                                if (make.isEmpty && model.isEmpty) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                          'Please enter your car make or model.'),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                setSheetState(() => isSaving = true);
+                                String? uploadedUrl;
+                                if (selectedPhoto != null) {
+                                  uploadedUrl =
+                                      await CloudinaryService.uploadImage(
+                                    selectedPhoto!,
+                                    folder: 'vehicles',
+                                  );
+                                }
+                                final year = yearCtrl.text.trim().isNotEmpty
+                                    ? yearCtrl.text.trim()
+                                    : '2023';
+                                final plate =
+                                    plateCtrl.text.trim().toUpperCase();
+                                final vin = vinCtrl.text.trim().toUpperCase();
+
+                                await session.addVehicle(
+                                  UserVehicle(
+                                    id: 'veh_${DateTime.now().millisecondsSinceEpoch}',
+                                    make: make,
+                                    model: model.isNotEmpty ? model : make,
+                                    year: year,
+                                    generation: year,
+                                    plate: plate,
+                                    vin: vin,
+                                    imageUrl: uploadedUrl,
+                                  ),
+                                );
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                        child: isSaving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'SAVE CAR TO GARAGE',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

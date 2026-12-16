@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/utils/phone_launcher.dart';
 import 'package:carfix/features/garages/data/models/garage_models.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
 
@@ -337,7 +338,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () {
+                          onPressed: () async {
                             setState(() => _selectedDate = null);
                             Navigator.pop(ctx);
                           },
@@ -423,7 +424,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                         ),
                         const SizedBox(width: 8),
                         TextButton(
-                          onPressed: () {
+                          onPressed: () async {
                             setState(() => _selectedDate = focusedDay);
                             Navigator.pop(ctx);
                           },
@@ -839,7 +840,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                 child: SizedBox(
                   height: 44,
                   child: ElevatedButton.icon(
-                    onPressed: () {
+                    onPressed: () async {
                       final notes = notesCtrl?.text.trim() ?? '';
 
                       // Scan summary is mandatory when the summary box is shown
@@ -856,6 +857,48 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                         );
                         return;
                       }
+
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          backgroundColor: AppColors.surfaceContainerLow,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          title: const Text(
+                            'Confirm Completion',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          content: Text(
+                            'Mark ${apt.customerName}\'s service as completed? This action cannot be undone.',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text(
+                                'Cancel',
+                                style: TextStyle(color: AppColors.textMuted),
+                              ),
+                            ),
+                            ElevatedButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryOrange,
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text('Confirm Done'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !context.mounted) return;
 
                       GarageService.instance.markAppointmentDone(
                         apt.id,
@@ -1035,27 +1078,6 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
                 ),
               ),
               GestureDetector(
-                onTap: () {
-                  GarageService.instance.undoCompletedAppointment(apt.id);
-                },
-                child: const Text(
-                  'Undo',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  '•',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                ),
-              ),
-              GestureDetector(
                 onTap: () => _showReceiptDialog(context, apt),
                 child: const Text(
                   'Receipt',
@@ -1093,15 +1115,7 @@ class _GarageScheduleScreenState extends State<GarageScheduleScreen> {
   }
 
   void _showCallFeedback(BuildContext context, GarageAppointmentModel apt) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppColors.surfaceContainerHigh,
-        content: Text(
-          'Dialing ${apt.customerName} at ${apt.customerPhone}...',
-          style: const TextStyle(color: Colors.white),
-        ),
-      ),
-    );
+    launchPhoneDialer(context, apt.customerPhone);
   }
 
   void _showReceiptDialog(BuildContext context, GarageAppointmentModel apt) {

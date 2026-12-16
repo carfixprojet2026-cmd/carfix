@@ -13,6 +13,7 @@ class UserVehicle {
   final String generation;
   final String plate;
   final String vin;
+  final String? imageUrl;
 
   const UserVehicle({
     required this.id,
@@ -22,7 +23,30 @@ class UserVehicle {
     this.generation = 'OEM',
     required this.plate,
     this.vin = '',
+    this.imageUrl,
   });
+
+  UserVehicle copyWith({
+    String? id,
+    String? make,
+    String? model,
+    String? year,
+    String? generation,
+    String? plate,
+    String? vin,
+    String? imageUrl,
+  }) {
+    return UserVehicle(
+      id: id ?? this.id,
+      make: make ?? this.make,
+      model: model ?? this.model,
+      year: year ?? this.year,
+      generation: generation ?? this.generation,
+      plate: plate ?? this.plate,
+      vin: vin ?? this.vin,
+      imageUrl: imageUrl ?? this.imageUrl,
+    );
+  }
 
   String get displayName =>
       make.isNotEmpty && !model.toLowerCase().startsWith(make.toLowerCase())
@@ -37,6 +61,7 @@ class UserVehicle {
         'generation': generation,
         'plate': plate,
         'vin': vin,
+        if (imageUrl != null && imageUrl!.isNotEmpty) 'image_url': imageUrl,
       };
 
   factory UserVehicle.fromMap(Map<String, dynamic> map, {int index = 0}) {
@@ -48,6 +73,7 @@ class UserVehicle {
       generation: map['generation'] as String? ?? 'OEM',
       plate: map['plate'] as String? ?? '',
       vin: map['vin'] as String? ?? '',
+      imageUrl: map['image_url'] as String?,
     );
   }
 }
@@ -404,6 +430,28 @@ class UserSession extends ChangeNotifier {
       vehicles = updated;
     }
     notifyListeners();
+  }
+
+  Future<void> updateVehicleImage(int index, String imageUrl) async {
+    if (index < 0 || index >= vehicles.length) return;
+    final updated = List<UserVehicle>.from(vehicles);
+    updated[index] = updated[index].copyWith(imageUrl: imageUrl);
+    vehicles = updated;
+    notifyListeners();
+
+    if (userId != null && userId!.isNotEmpty) {
+      try {
+        await FirebaseFirestore.instance
+            .collection(FirebaseConstants.colUsers)
+            .doc(userId)
+            .set({
+          'vehicles': vehicles.map((v) => v.toMap()).toList(),
+          FirebaseConstants.fieldUpdatedAt: FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('Vehicle image sync note: $e');
+      }
+    }
   }
 
   Future<void> clear() async {

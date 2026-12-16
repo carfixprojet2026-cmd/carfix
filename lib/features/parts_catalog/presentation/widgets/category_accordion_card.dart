@@ -79,7 +79,7 @@ class _CategoryAccordionCardState extends State<CategoryAccordionCard> {
           ],
         ),
         content: Text(
-          'This will permanently remove ${widget.category.name} and all parts registered under it from Firebase.',
+          'This will permanently remove ${widget.category.name} and all parts registered under it.',
           style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
         actions: [

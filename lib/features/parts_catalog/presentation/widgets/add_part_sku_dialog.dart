@@ -159,7 +159,7 @@ class _AddPartSkuDialogState extends State<AddPartSkuDialog> {
         );
       }
 
-      setState(() => _statusMessage = 'Saving to Firebase...');
+      setState(() => _statusMessage = 'Saving part...');
 
       final price = double.tryParse(_priceController.text.trim());
       final shops = int.tryParse(_shopsCountController.text.trim()) ?? 1;

@@ -141,6 +141,7 @@ class MaintenanceRecordItem {
   final String rightTag;
   final String garageName;
   final String category;
+  final String vehicleName;
 
   const MaintenanceRecordItem({
     required this.id,
@@ -152,6 +153,7 @@ class MaintenanceRecordItem {
     required this.rightTag,
     required this.garageName,
     required this.category,
+    this.vehicleName = '',
   });
 }
 
@@ -194,6 +196,30 @@ class OilFormulaItem {
     required this.badge,
     this.isOemRecommended = false,
     this.imageUrl,
+  });
+}
+
+class PartOrderItem {
+  final String id;
+  final String shopId;
+  final String shopName;
+  final String partName;
+  final String partNumber;
+  final String pickupCode;
+  final double price;
+  final String status; // 'pending' | 'held' | 'picked_up' | 'declined'
+  final DateTime? createdAt;
+
+  const PartOrderItem({
+    required this.id,
+    required this.shopId,
+    required this.shopName,
+    required this.partName,
+    required this.partNumber,
+    required this.pickupCode,
+    required this.price,
+    required this.status,
+    this.createdAt,
   });
 }
 

@@ -55,7 +55,7 @@ class _BrandAccordionCardState extends State<BrandAccordionCard> {
           ],
         ),
         content: Text(
-          'This will permanently remove ${widget.brand.name} and all its associated oil formulations from Firebase.',
+          'This will permanently remove ${widget.brand.name} and all its associated oil formulations.',
           style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
         actions: [

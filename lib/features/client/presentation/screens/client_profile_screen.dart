@@ -165,7 +165,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: AppColors.accentEmerald,
-          content: Text('Profile details saved to Firestore.'),
+          content: Text('Profile details saved.'),
         ),
       );
     } catch (e) {
@@ -262,7 +262,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                       final user = FirebaseAuth.instance.currentUser;
                       if (user == null || user.email == null) {
                         setDialogState(() => dialogError =
-                            'Password change requires an active Firebase Auth session.');
+                            'Password change requires an active signed-in session.');
                         return;
                       }
 
@@ -585,7 +585,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                               fontWeight: FontWeight.w600),
                         ),
                         subtitle: const Text(
-                          'Update your Firebase authentication password',
+                          'Update your account password',
                           style: TextStyle(
                               color: AppColors.textMuted, fontSize: 11.5),
                         ),

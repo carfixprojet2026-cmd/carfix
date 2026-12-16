@@ -91,6 +91,7 @@ class ClientFirestoreService {
           category: isOil
               ? 'Oil Service'
               : (isScan ? 'Diagnostics' : 'Inspection'),
+          vehicleName: (data['vehicle_name'] as String?) ?? '',
         );
       }).toList();
 
@@ -230,9 +231,164 @@ class ClientFirestoreService {
     });
   }
 
+  Future<String> _resolveWilayaFallback(
+      String docId, Map<String, dynamic> data) async {
+    final direct = data[FirebaseConstants.fieldWilaya] as String?;
+    if (direct != null && direct.trim().isNotEmpty) return direct.trim();
+    try {
+      final userDoc =
+          await _db.collection(FirebaseConstants.colUsers).doc(docId).get();
+      final userWilaya = userDoc.data()?[FirebaseConstants.fieldWilaya] as String?;
+      if (userWilaya != null && userWilaya.trim().isNotEmpty) {
+        return userWilaya.trim();
+      }
+    } catch (_) {}
+    return data[FirebaseConstants.fieldCity] as String? ??
+        data[FirebaseConstants.fieldAddress] as String? ??
+        '';
+  }
+
+  static const List<String> _algerianDayOrder = [
+    'sat',
+    'sun',
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+  ];
+
+  bool _isCurrentlyOpen(Map<String, dynamic> data, [DateTime? nowOverride]) {
+    if (data['is_online'] == false) return false;
+
+    final raw = (data['operating_hours'] as String? ??
+            data[FirebaseConstants.fieldOpeningHours] as String? ??
+            '')
+        .trim();
+    if (raw.isEmpty) return true;
+
+    final now = nowOverride ?? DateTime.now();
+
+    // Check day range e.g. "Sat - Thu"
+    final dayMatches = RegExp(
+      r'\b(Sat|Sun|Mon|Tue|Wed|Thu|Fri)\b',
+      caseSensitive: false,
+    ).allMatches(raw).toList();
+    if (dayMatches.length >= 2) {
+      final fromIdx =
+          _algerianDayOrder.indexOf(dayMatches[0].group(1)!.toLowerCase());
+      final toIdx =
+          _algerianDayOrder.indexOf(dayMatches[1].group(1)!.toLowerCase());
+      // DateTime.weekday: Mon=1..Fri=5, Sat=6, Sun=7 -> map to 0=Sat..6=Fri
+      final currentIdx = (now.weekday + 1) % 7;
+      if (fromIdx != -1 && toIdx != -1) {
+        final inDayRange = fromIdx <= toIdx
+            ? (currentIdx >= fromIdx && currentIdx <= toIdx)
+            : (currentIdx >= fromIdx || currentIdx <= toIdx);
+        if (!inDayRange) return false;
+      }
+    }
+
+    // Check time range e.g. "8:00 AM - 6:00 PM"
+    final timeMatches = RegExp(
+      r'(\d{1,2}):(\d{2})\s*(AM|PM)',
+      caseSensitive: false,
+    ).allMatches(raw).toList();
+    if (timeMatches.length >= 2) {
+      int toMinutes(RegExpMatch m) {
+        var h = int.tryParse(m.group(1) ?? '8') ?? 8;
+        final min = int.tryParse(m.group(2) ?? '0') ?? 0;
+        final ampm = (m.group(3) ?? 'AM').toUpperCase();
+        if (ampm == 'PM' && h != 12) h += 12;
+        if (ampm == 'AM' && h == 12) h = 0;
+        return (h.clamp(0, 23) * 60) + min.clamp(0, 59);
+      }
+
+      final startMins = toMinutes(timeMatches[0]);
+      final endMins = toMinutes(timeMatches[1]);
+      final nowMins = now.hour * 60 + now.minute;
+      final inTimeRange = startMins <= endMins
+          ? (nowMins >= startMins && nowMins < endMins)
+          : (nowMins >= startMins || nowMins < endMins);
+      if (!inTimeRange) return false;
+    }
+
+    return true;
+  }
+
   // ---------------------------------------------------------------------------
   // GARAGES (Oil Change & Scanner)
   // ---------------------------------------------------------------------------
+  Stream<List<ClientGarageShop>> streamGaragesForOil({
+    required String oilId,
+    required String oilName,
+    List<String> garageTypes = const ['oil_change', 'oil_and_scanner', 'both'],
+    double defaultPrice = 0.0,
+    String defaultSpecialty = 'CERTIFIED OIL SPECIALIST',
+  }) {
+    final normalizedOilName = oilName.trim().toLowerCase();
+    return _db
+        .collection(FirebaseConstants.colGarages)
+        .where(FirebaseConstants.fieldGarageType, whereIn: garageTypes)
+        .snapshots()
+        .asyncMap((snap) async {
+      final results = <ClientGarageShop>[];
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        if (!_isCurrentlyOpen(data)) continue;
+
+        final oilsSnap = await doc.reference.collection('oils').get();
+        Map<String, dynamic>? matchedOil;
+        for (final oilDoc in oilsSnap.docs) {
+          final oData = oilDoc.data();
+          final isEnabled = oData['is_enabled'] as bool? ?? true;
+          if (!isEnabled) continue;
+
+          final oTitle = (oData['title'] as String? ?? '').trim().toLowerCase();
+          if (oilDoc.id == oilId ||
+              (normalizedOilName.isNotEmpty && oTitle == normalizedOilName)) {
+            matchedOil = oData;
+            break;
+          }
+        }
+        if (matchedOil == null) continue;
+
+        final name =
+            data[FirebaseConstants.fieldGarageName] as String? ?? 'Garage';
+        final address = data[FirebaseConstants.fieldAddress] as String? ??
+            data[FirebaseConstants.fieldCity] as String? ??
+            'Verified Location';
+        final landmark = data['landmark'] as String? ??
+            data['simple_address'] as String? ??
+            '';
+        final wilaya = await _resolveWilayaFallback(doc.id, data);
+        final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ??
+            data['phone'] as String? ??
+            'Not listed';
+        final oilPriceRaw = matchedOil['price'];
+        final priceRaw = oilPriceRaw ??
+            data[FirebaseConstants.fieldPrice] ??
+            data['oil_change_price'];
+        final price = priceRaw is num ? priceRaw.toDouble() : defaultPrice;
+        final ratingRaw = data[FirebaseConstants.fieldRating];
+        final rating = ratingRaw is num ? ratingRaw.toDouble() : 4.8;
+
+        results.add(ClientGarageShop(
+          id: doc.id,
+          name: name,
+          address: address,
+          landmark: landmark,
+          wilaya: wilaya,
+          phone: phone,
+          price: price,
+          rating: rating,
+          specialty: defaultSpecialty,
+        ));
+      }
+      return results;
+    });
+  }
+
   Stream<List<ClientGarageShop>> streamGarages({
     required List<String> garageTypes,
     double defaultPrice = 0.0,
@@ -242,9 +398,11 @@ class ClientFirestoreService {
         .collection(FirebaseConstants.colGarages)
         .where(FirebaseConstants.fieldGarageType, whereIn: garageTypes)
         .snapshots()
-        .map((snap) {
-      return snap.docs.map((doc) {
+        .asyncMap((snap) async {
+      final results = <ClientGarageShop>[];
+      for (final doc in snap.docs) {
         final data = doc.data();
+        if (!_isCurrentlyOpen(data)) continue;
         final name =
             data[FirebaseConstants.fieldGarageName] as String? ?? 'Garage';
         final address = data[FirebaseConstants.fieldAddress] as String? ??
@@ -253,9 +411,7 @@ class ClientFirestoreService {
         final landmark = data['landmark'] as String? ??
             data['simple_address'] as String? ??
             '';
-        final wilaya = data[FirebaseConstants.fieldWilaya] as String? ??
-            data[FirebaseConstants.fieldCity] as String? ??
-            address;
+        final wilaya = await _resolveWilayaFallback(doc.id, data);
         final phone = data[FirebaseConstants.fieldPhoneNumber] as String? ??
             data['phone'] as String? ??
             'Not listed';
@@ -268,7 +424,7 @@ class ClientFirestoreService {
         final ratingRaw = data[FirebaseConstants.fieldRating];
         final rating = ratingRaw is num ? ratingRaw.toDouble() : 4.8;
 
-        return ClientGarageShop(
+        results.add(ClientGarageShop(
           id: doc.id,
           name: name,
           address: address,
@@ -278,8 +434,9 @@ class ClientFirestoreService {
           price: price,
           rating: rating,
           specialty: defaultSpecialty,
-        );
-      }).toList();
+        ));
+      }
+      return results;
     });
   }
 
@@ -362,14 +519,73 @@ class ClientFirestoreService {
     });
   }
 
+  Stream<List<ClientGarageShop>> streamPartsShopsForPart({
+    required String partId,
+    double fallbackPrice = 0,
+  }) {
+    return _db
+        .collection(FirebaseConstants.colShopInventory)
+        .where('master_part_id', isEqualTo: partId)
+        .snapshots()
+        .asyncMap((invSnap) async {
+      final results = <ClientGarageShop>[];
+      final seenShopIds = <String>{};
+
+      for (final invDoc in invSnap.docs) {
+        final invData = invDoc.data();
+        final isInStock = invData['is_in_stock'] as bool? ?? true;
+        if (!isInStock) continue;
+
+        final shopId = invData['shop_id'] as String? ?? '';
+        if (shopId.isEmpty || !seenShopIds.add(shopId)) continue;
+
+        final shopDoc = await _db
+            .collection(FirebaseConstants.colPartsShops)
+            .doc(shopId)
+            .get();
+        if (!shopDoc.exists) continue;
+        final data = shopDoc.data() ?? {};
+        if (!_isCurrentlyOpen(data)) continue;
+
+        final retailRaw = invData['retail_price'] ?? invData['price'];
+        final price = retailRaw is num ? retailRaw.toDouble() : fallbackPrice;
+
+        final wilaya = await _resolveWilayaFallback(shopDoc.id, data);
+        results.add(ClientGarageShop(
+          id: shopDoc.id,
+          name: data['shop_name'] as String? ??
+              data['business_name'] as String? ??
+              'Parts Shop',
+          address: data['address'] as String? ??
+              data['city'] as String? ??
+              'Verified Parts Counter',
+          landmark: data['landmark'] as String? ??
+              data['simple_address'] as String? ??
+              '',
+          wilaya: wilaya,
+          phone: data['phone'] as String? ??
+              data['phone_number'] as String? ??
+              'Not listed',
+          price: price,
+          rating: (data['rating'] as num?)?.toDouble() ?? 4.8,
+          specialty: 'PARTS DEALER',
+        ));
+      }
+      return results;
+    });
+  }
+
   Stream<List<ClientGarageShop>> streamPartsShops({double fallbackPrice = 0}) {
     return _db
         .collection(FirebaseConstants.colPartsShops)
         .snapshots()
-        .map((snap) {
-      return snap.docs.map((doc) {
+        .asyncMap((snap) async {
+      final results = <ClientGarageShop>[];
+      for (final doc in snap.docs) {
         final data = doc.data();
-        return ClientGarageShop(
+        if (!_isCurrentlyOpen(data)) continue;
+        final wilaya = await _resolveWilayaFallback(doc.id, data);
+        results.add(ClientGarageShop(
           id: doc.id,
           name: data['shop_name'] as String? ??
               data['business_name'] as String? ??
@@ -380,18 +596,16 @@ class ClientFirestoreService {
           landmark: data['landmark'] as String? ??
               data['simple_address'] as String? ??
               '',
-          wilaya: data[FirebaseConstants.fieldWilaya] as String? ??
-              data['city'] as String? ??
-              data['address'] as String? ??
-              '',
+          wilaya: wilaya,
           phone: data['phone'] as String? ??
               data['phone_number'] as String? ??
               'Not listed',
           price: fallbackPrice,
           rating: (data['rating'] as num?)?.toDouble() ?? 4.8,
           specialty: 'PARTS DEALER',
-        );
-      }).toList();
+        ));
+      }
+      return results;
     });
   }
 
@@ -426,5 +640,40 @@ class ClientFirestoreService {
       body: '${session.displayName} reserved ${part.name}.',
     ));
     return pickupCode;
+  }
+
+  Stream<List<PartOrderItem>> streamClientPartOrders(String? clientId) {
+    if (clientId == null || clientId.isEmpty) {
+      return Stream.value(const []);
+    }
+    return _db
+        .collection(FirebaseConstants.colPartHolds)
+        .where('client_id', isEqualTo: clientId)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs.map((doc) {
+        final data = doc.data();
+        final createdAt = _parseDateTime(data['created_at']);
+        return PartOrderItem(
+          id: doc.id,
+          shopId: data['shop_id'] as String? ?? '',
+          shopName: data['shop_name'] as String? ?? 'Parts Shop',
+          partName: data['part_name'] as String? ?? 'Spare Part',
+          partNumber: data['part_number'] as String? ?? '',
+          pickupCode: data['pickup_code'] as String? ?? '',
+          price: (data['total_amount'] as num?)?.toDouble() ??
+              (data['price'] as num?)?.toDouble() ??
+              0.0,
+          status: (data['status'] as String? ?? 'pending').toLowerCase(),
+          createdAt: createdAt,
+        );
+      }).toList();
+      list.sort((a, b) {
+        final da = a.createdAt ?? DateTime(2000);
+        final db = b.createdAt ?? DateTime(2000);
+        return db.compareTo(da);
+      });
+      return list;
+    });
   }
 }

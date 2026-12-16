@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/screens/notifications_screen.dart';
+import 'package:carfix/core/services/user_session.dart';
 import 'package:carfix/features/client/presentation/screens/client_profile_screen.dart';
+import 'package:carfix/features/client/presentation/widgets/safe_avatar.dart';
 import 'package:carfix/features/parts_shop/data/models/parts_shop_model.dart';
 
 class PartsShopAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -99,10 +102,9 @@ class PartsShopAppBar extends StatelessWidget implements PreferredSizeWidget {
       actions: [
         IconButton(
           onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                    'You have ${shop.pendingRequestsCount} pending part hold requests.'),
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const NotificationsScreen(),
               ),
             );
           },
@@ -135,38 +137,27 @@ class PartsShopAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(right: 16.0, left: 4.0),
-          child: InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ClientProfileScreen(),
-                ),
+          child: AnimatedBuilder(
+            animation: UserSession.instance,
+            builder: (context, _) {
+              final session = UserSession.instance;
+              final avatarUrl =
+                  (session.avatarUrl != null && session.avatarUrl!.isNotEmpty)
+                      ? session.avatarUrl
+                      : shop.logoUrl;
+              return SafeAvatar(
+                size: 34,
+                initials: session.initials,
+                imageUrl: avatarUrl,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ClientProfileScreen(),
+                    ),
+                  );
+                },
               );
             },
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerHigh,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.primaryOrange.withValues(alpha: 0.4),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: shop.logoUrl != null
-                  ? Image.network(
-                      shop.logoUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => const Icon(
-                          Icons.storefront,
-                          color: AppColors.primaryOrange,
-                          size: 18),
-                    )
-                  : const Icon(Icons.storefront,
-                      color: AppColors.primaryOrange, size: 18),
-            ),
           ),
         ),
       ],

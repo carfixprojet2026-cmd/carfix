@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/utils/phone_launcher.dart';
 import 'package:carfix/features/parts_shop/data/models/part_hold_model.dart';
 import 'package:carfix/features/parts_shop/data/models/parts_shop_model.dart';
 import 'package:carfix/features/parts_shop/data/services/part_holds_service.dart';
@@ -102,6 +103,37 @@ class _PickupsScreenState extends State<PickupsScreen> {
   }
 
   Future<void> _markPickedUp(PartHoldModel hold) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Confirm Pickup',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          'Mark ${hold.partName} for ${hold.clientName} as picked up & paid? This action cannot be undone.',
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryOrange,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Confirm Pickup'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     try {
       await _holdsService.markPickedUp(hold.id);
       if (mounted) {
@@ -128,29 +160,6 @@ class _PickupsScreenState extends State<PickupsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to mark picked up: $e')),
-        );
-      }
-    }
-  }
-
-  Future<void> _undoPickup(PartHoldModel hold) async {
-    try {
-      await _holdsService.undoPickup(hold.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.surfaceContainerHighest,
-            content: Text(
-              'Returned ${hold.partName} to Active Holds.',
-              style: const TextStyle(color: AppColors.onSurface),
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to undo pickup: $e')),
         );
       }
     }
@@ -959,14 +968,8 @@ class _PickupsScreenState extends State<PickupsScreen> {
                         ),
                         const SizedBox(width: 8),
                         InkWell(
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                    'Calling ${hold.clientName}: ${hold.clientPhone}'),
-                              ),
-                            );
-                          },
+                          onTap: () =>
+                              launchPhoneDialer(context, hold.clientPhone),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             width: 44,
@@ -1074,17 +1077,6 @@ class _PickupsScreenState extends State<PickupsScreen> {
                     color: AppColors.primaryTint,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              InkWell(
-                onTap: () => _undoPickup(hold),
-                child: const Text(
-                  'Undo',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
                   ),
                 ),
               ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/user_session.dart';
 import '../../../client/presentation/screens/client_profile_screen.dart';
+import '../../../client/presentation/widgets/safe_avatar.dart';
 import 'package:carfix/features/approvals/presentation/screens/approvals_screen.dart';
 import 'package:carfix/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:carfix/features/parts_catalog/presentation/screens/parts_catalog_screen.dart';
@@ -351,24 +353,25 @@ class _OilsCatalogScreenState extends State<OilsCatalogScreen> {
         ],
       ),
       actions: [
-        InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const ClientProfileScreen(),
-              ),
-            );
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            margin: const EdgeInsets.only(right: 16),
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              color: AppColors.primaryOrange,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.person, color: Colors.white, size: 18),
+        Padding(
+          padding: const EdgeInsets.only(right: 16.0),
+          child: AnimatedBuilder(
+            animation: UserSession.instance,
+            builder: (context, _) {
+              final session = UserSession.instance;
+              return SafeAvatar(
+                size: 32,
+                initials: session.initials,
+                imageUrl: session.avatarUrl,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ClientProfileScreen(),
+                    ),
+                  );
+                },
+              );
+            },
           ),
         ),
       ],

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../data/booking_availability_service.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import '../widgets/time_slot_picker_sheet.dart';
+import 'client_home_shell.dart';
 
 class ScannerConfirmationScreen extends StatefulWidget {
   final ClientGarageShop? selectedGarage;
@@ -22,7 +24,6 @@ class ScannerConfirmationScreen extends StatefulWidget {
 }
 
 class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
-  final VehicleProfile _vehicle = ClientSampleData.porsche911;
   late ClientGarageShop _garage;
   late DateTime _selectedDay;
   late String _arrivalDate;
@@ -151,7 +152,15 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
               backgroundColor: AppColors.primaryOrange,
               foregroundColor: Colors.white,
             ),
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(
+                  builder: (_) => const ClientHomeShell(initialTabIndex: 0),
+                ),
+                (route) => false,
+              );
+            },
             child: const Text('DONE'),
           ),
         ],
@@ -188,7 +197,7 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
       backgroundColor: AppColors.surface,
       appBar: ClientAppBar(
         title: 'Scanner Confirmation',
-        subtitle: 'PORSCHE 911 CARRERA 4S',
+        subtitle: UserSession.instance.vehicleModel.toUpperCase(),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
@@ -345,39 +354,39 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    height: 120,
+                  Container(
+                    height: 110,
                     width: double.infinity,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.network(
-                          _vehicle.imageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: AppColors.surfaceContainerHigh,
-                            child: const Icon(
-                              Icons.directions_car,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppColors.primaryOrange.withValues(alpha: 0.18),
+                          AppColors.surfaceContainerHigh,
+                        ],
+                      ),
+                    ),
+                    child: UserSession.instance.activeVehicle?.imageUrl != null &&
+                            UserSession.instance.activeVehicle!.imageUrl!.isNotEmpty
+                        ? Image.network(
+                            UserSession.instance.activeVehicle!.imageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(
+                                Icons.directions_car_rounded,
+                                color: AppColors.primaryOrange,
+                                size: 40,
+                              ),
+                            ),
+                          )
+                        : const Center(
+                            child: Icon(
+                              Icons.directions_car_rounded,
                               color: AppColors.primaryOrange,
                               size: 40,
                             ),
                           ),
-                        ),
-                        Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                              colors: [
-                                AppColors.surfaceContainer,
-                                AppColors.surfaceContainer.withValues(alpha: 0.4),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.all(14.0),
@@ -388,7 +397,7 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              _vehicle.displayName,
+                              UserSession.instance.vehicleModel,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -403,7 +412,7 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                _vehicle.year,
+                                UserSession.instance.vehicleYear,
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
                                   fontSize: 10.5,
@@ -587,14 +596,8 @@ class _ScannerConfirmationScreenState extends State<ScannerConfirmationScreen> {
                       Expanded(
                         child: InkWell(
                           borderRadius: BorderRadius.circular(8),
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Dialing ${_garage.phone}...'),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
+                          onTap: () =>
+                              launchPhoneDialer(context, _garage.phone),
                           child: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(

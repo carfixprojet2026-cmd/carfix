@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/utils/phone_launcher.dart';
 import 'package:carfix/features/garages/data/models/garage_models.dart';
 import 'package:carfix/features/garages/data/services/garage_service.dart';
 
@@ -494,17 +495,8 @@ class GarageRequestsScreen extends StatelessWidget {
                 child: SizedBox(
                   height: 40,
                   child: OutlinedButton.icon(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          backgroundColor: AppColors.surfaceContainerHigh,
-                          content: Text(
-                            'Calling ${req.customerName} (${req.customerPhone})...',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        ),
-                      );
-                    },
+                    onPressed: () =>
+                        launchPhoneDialer(context, req.customerPhone),
                     icon: const Icon(
                       Icons.phone_in_talk_outlined,
                       size: 16,

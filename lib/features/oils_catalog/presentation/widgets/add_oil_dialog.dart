@@ -199,7 +199,7 @@ class _AddOilDialogState extends State<AddOilDialog> {
       }
 
       if (mounted) {
-        setState(() => _statusMessage = 'Saving to Firebase...');
+        setState(() => _statusMessage = 'Saving formula...');
       }
 
       final newFormula = OilFormulaModel(

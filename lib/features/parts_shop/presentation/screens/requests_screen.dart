@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/utils/phone_launcher.dart';
 import 'package:carfix/features/parts_shop/data/models/part_hold_model.dart';
 import 'package:carfix/features/parts_shop/data/models/parts_shop_model.dart';
 import 'package:carfix/features/parts_shop/data/services/part_holds_service.dart';
@@ -832,14 +833,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
               ),
               const SizedBox(width: 8),
               InkWell(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content:
-                          Text('Calling ${req.clientName}: ${req.clientPhone}'),
-                    ),
-                  );
-                },
+                onTap: () => launchPhoneDialer(context, req.clientPhone),
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
                   width: 44,

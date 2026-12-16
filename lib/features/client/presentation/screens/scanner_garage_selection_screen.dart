@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/algeria_wilayas.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/wilaya_picker_sheet.dart';
 import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
@@ -113,7 +114,7 @@ class _ScannerGarageSelectionScreenState
                 Icon(Icons.verified, color: AppColors.primaryOrange, size: 16),
                 SizedBox(width: 6),
                 Text(
-                  'CERTIFIED PORSCHE DIAGNOSTIC NETWORK',
+                  'CERTIFIED CARFIX DIAGNOSTIC NETWORK',
                   style: TextStyle(
                     color: AppColors.primaryOrange,
                     fontSize: 10,
@@ -189,7 +190,7 @@ class _ScannerGarageSelectionScreenState
                     const SizedBox(height: 4),
                     Text(
                       _selectedWilaya == AlgeriaWilayas.allWilayasLabel
-                          ? 'Scanner garages added in Firestore will appear here in real time.'
+                          ? 'Registered scanner garages will appear here in real time.'
                           : 'Try switching wilaya above without changing your profile.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
@@ -384,14 +385,8 @@ class _ScannerGarageSelectionScreenState
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Calling ${garage.phone}...'),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                                },
+                                onPressed: () =>
+                                    launchPhoneDialer(context, garage.phone),
                               ),
                             ),
                           ),

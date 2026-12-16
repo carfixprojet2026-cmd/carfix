@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/algeria_wilayas.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/wilaya_picker_sheet.dart';
 import '../../data/client_firestore_service.dart';
 import '../../data/models/client_models.dart';
@@ -91,11 +92,19 @@ class _OilChangeGarageSelectionScreenState
         onBack: widget.onBack ?? () => Navigator.of(context).pop(),
       ),
       body: StreamBuilder<List<ClientGarageShop>>(
-        stream: ClientFirestoreService.instance.streamGarages(
-          garageTypes: const ['oil_change', 'oil_and_scanner', 'both'],
-          defaultPrice: 0.0,
-          defaultSpecialty: 'CERTIFIED OIL SPECIALIST',
-        ),
+        stream: widget.selectedOil != null
+            ? ClientFirestoreService.instance.streamGaragesForOil(
+                oilId: widget.selectedOil!.id,
+                oilName: widget.selectedOil!.name,
+                garageTypes: const ['oil_change', 'oil_and_scanner', 'both'],
+                defaultPrice: 0.0,
+                defaultSpecialty: 'CERTIFIED OIL SPECIALIST',
+              )
+            : ClientFirestoreService.instance.streamGarages(
+                garageTypes: const ['oil_change', 'oil_and_scanner', 'both'],
+                defaultPrice: 0.0,
+                defaultSpecialty: 'CERTIFIED OIL SPECIALIST',
+              ),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
@@ -168,7 +177,7 @@ class _OilChangeGarageSelectionScreenState
                 SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'CERTIFIED PORSCHE LUBRICATION NETWORK',
+                    'CERTIFIED CARFIX LUBRICATION NETWORK',
                     style: TextStyle(
                       color: AppColors.primaryOrange,
                       fontSize: 10,
@@ -190,7 +199,7 @@ class _OilChangeGarageSelectionScreenState
             ),
             const SizedBox(height: 4),
             const Text(
-              'Select an authorized service center stocked with Porsche C40 Mobil 1 0W-40 oil.',
+              'Select an authorized service center stocked with verified engine oils.',
               style: TextStyle(
                 color: AppColors.textMuted,
                 fontSize: 12,
@@ -248,7 +257,7 @@ class _OilChangeGarageSelectionScreenState
                     const SizedBox(height: 4),
                     Text(
                       _selectedWilaya == AlgeriaWilayas.allWilayasLabel
-                          ? 'Garages added in Firestore will appear here in real time.'
+                          ? 'Registered oil change garages will appear here in real time.'
                           : 'Try switching wilaya above without changing your profile.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
@@ -466,14 +475,8 @@ class _OilChangeGarageSelectionScreenState
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Calling ${garage.phone}...'),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                                },
+                                onPressed: () =>
+                                    launchPhoneDialer(context, garage.phone),
                               ),
                             ),
                           ),
@@ -553,7 +556,7 @@ class _OilChangeGarageSelectionScreenState
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Includes Porsche C40 Mobil 1 0W-40 synthetic fill & OEM oil filter.',
+                          'Includes verified synthetic oil fill & OEM oil filter.',
                           style: TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 11,

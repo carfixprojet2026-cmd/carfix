@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/user_session.dart';
 import '../../../client/presentation/screens/client_profile_screen.dart';
+import '../../../client/presentation/widgets/safe_avatar.dart';
 import '../../../dashboard/presentation/screens/dashboard_screen.dart';
 import '../../../oils_catalog/presentation/screens/oils_catalog_screen.dart';
 import '../../../parts_catalog/presentation/screens/parts_catalog_screen.dart';
@@ -761,28 +763,23 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> {
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
-          child: InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ClientProfileScreen(),
-                ),
+          child: AnimatedBuilder(
+            animation: UserSession.instance,
+            builder: (context, _) {
+              final session = UserSession.instance;
+              return SafeAvatar(
+                size: 32,
+                initials: session.initials,
+                imageUrl: session.avatarUrl,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ClientProfileScreen(),
+                    ),
+                  );
+                },
               );
             },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryOrange,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.person,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
           ),
         ),
       ],

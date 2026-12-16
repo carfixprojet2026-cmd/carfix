@@ -127,6 +127,11 @@ class PartHoldsService {
       'status': 'picked_up',
       'picked_up_at': Timestamp.fromDate(DateTime.now()),
     });
+    unawaited(_notifyHoldClient(
+      holdId: holdId,
+      title: 'Part Picked Up',
+      body: 'Your part order has been marked as picked up. Thank you!',
+    ));
   }
 
   /// Undo a completed pickup and return it to active holds

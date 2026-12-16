@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/screens/notifications_screen.dart';
+import 'package:carfix/core/services/user_session.dart';
 import 'package:carfix/core/widgets/partner_settings_widgets.dart';
 import 'package:carfix/features/client/presentation/screens/client_profile_screen.dart';
+import 'package:carfix/features/client/presentation/widgets/safe_avatar.dart';
 import 'package:carfix/features/parts_shop/data/models/parts_shop_model.dart';
 import 'package:carfix/features/parts_shop/data/services/parts_shop_service.dart';
 import 'package:carfix/features/parts_shop/presentation/widgets/parts_shop_bottom_nav.dart';
@@ -42,8 +45,6 @@ class _PartsShopSettingsScreenState extends State<PartsShopSettingsScreen> {
   void _syncControllersIfInitial(PartsShopModel shop) {
     if (_hasSeededForm) return;
     if (shop.id.isEmpty) return;
-    _addressController.text = shop.address;
-    _landmarkController.text = shop.landmark;
     _operatingHours = shop.operatingHours;
     _holdBays = shop.holdShelfBays.clamp(1, 32);
     _hasSeededForm = true;
@@ -52,15 +53,19 @@ class _PartsShopSettingsScreenState extends State<PartsShopSettingsScreen> {
   Future<void> _saveCoreInfo(PartsShopModel shop) async {
     setState(() => _isSavingInfo = true);
     try {
+      final newAddress = _addressController.text.trim();
+      final newLandmark = _landmarkController.text.trim();
       await _shopService.updateCoreInfo(
         shopName: shop.shopName,
         phone: shop.phone,
-        address: _addressController.text.trim(),
-        landmark: _landmarkController.text.trim(),
+        address: newAddress.isNotEmpty ? newAddress : shop.address,
+        landmark: newLandmark.isNotEmpty ? newLandmark : shop.landmark,
         operatingHours: _operatingHours,
         holdShelfBays: _holdBays,
       );
       if (mounted) {
+        _addressController.clear();
+        _landmarkController.clear();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             backgroundColor: AppColors.surfaceContainerHighest,
@@ -70,7 +75,7 @@ class _PartsShopSettingsScreenState extends State<PartsShopSettingsScreen> {
                     color: AppColors.primaryOrange, size: 18),
                 SizedBox(width: 8),
                 Text(
-                  'Shop profile & capacity saved to Firebase.',
+                  'Shop profile & capacity saved.',
                   style: TextStyle(color: AppColors.onSurface),
                 ),
               ],
@@ -204,7 +209,9 @@ class _PartsShopSettingsScreenState extends State<PartsShopSettingsScreen> {
                       label: 'STORE LOCATION & ADDRESS',
                       controller: _addressController,
                       icon: Icons.location_on_outlined,
-                      hintText: 'Enter store street address',
+                      hintText: shop.address.isNotEmpty
+                          ? shop.address
+                          : 'Enter store street address',
                       maxLines: 2,
                     ),
                     const SizedBox(height: 12),
@@ -212,8 +219,9 @@ class _PartsShopSettingsScreenState extends State<PartsShopSettingsScreen> {
                       label: 'SIMPLE DIRECTIONS / LANDMARK (FOR DRIVERS)',
                       controller: _landmarkController,
                       icon: Icons.explore_outlined,
-                      hintText:
-                          'e.g. Next to Uno Supermarket, opposite main mosque',
+                      hintText: shop.landmark.isNotEmpty
+                          ? shop.landmark
+                          : 'e.g. Next to Uno Supermarket, opposite main mosque',
                       maxLines: 2,
                     ),
                     const SizedBox(height: 12),
@@ -366,10 +374,9 @@ class _PartsShopSettingsScreenState extends State<PartsShopSettingsScreen> {
         // Notifications Bell
         IconButton(
           onPressed: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                    'You have ${shop.pendingRequestsCount} pending part hold requests.'),
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const NotificationsScreen(),
               ),
             );
           },
@@ -403,38 +410,27 @@ class _PartsShopSettingsScreenState extends State<PartsShopSettingsScreen> {
         // Shop Profile Avatar
         Padding(
           padding: const EdgeInsets.only(right: 16.0, left: 4.0),
-          child: InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ClientProfileScreen(),
-                ),
+          child: AnimatedBuilder(
+            animation: UserSession.instance,
+            builder: (context, _) {
+              final session = UserSession.instance;
+              final avatarUrl =
+                  (session.avatarUrl != null && session.avatarUrl!.isNotEmpty)
+                      ? session.avatarUrl
+                      : shop.logoUrl;
+              return SafeAvatar(
+                size: 34,
+                initials: session.initials,
+                imageUrl: avatarUrl,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ClientProfileScreen(),
+                    ),
+                  );
+                },
               );
             },
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerHigh,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.primaryOrange.withValues(alpha: 0.4),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: shop.logoUrl != null
-                  ? Image.network(
-                      shop.logoUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => const Icon(
-                          Icons.storefront,
-                          color: AppColors.primaryOrange,
-                          size: 18),
-                    )
-                  : const Icon(Icons.storefront,
-                      color: AppColors.primaryOrange, size: 18),
-            ),
           ),
         ),
       ],

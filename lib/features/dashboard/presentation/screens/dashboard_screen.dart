@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:carfix/core/constants/app_colors.dart';
+import 'package:carfix/core/services/user_session.dart';
 import 'package:carfix/features/client/presentation/screens/client_profile_screen.dart';
+import 'package:carfix/features/client/presentation/widgets/safe_avatar.dart';
 import 'package:carfix/features/approvals/presentation/screens/approvals_screen.dart';
 import 'package:carfix/features/oils_catalog/presentation/screens/oils_catalog_screen.dart';
 import 'package:carfix/features/parts_catalog/presentation/screens/parts_catalog_screen.dart';
@@ -762,28 +764,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
-          child: InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ClientProfileScreen(),
-                ),
+          child: AnimatedBuilder(
+            animation: UserSession.instance,
+            builder: (context, _) {
+              final session = UserSession.instance;
+              return SafeAvatar(
+                size: 32,
+                initials: session.initials,
+                imageUrl: session.avatarUrl,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ClientProfileScreen(),
+                    ),
+                  );
+                },
               );
             },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: AppColors.primaryOrange,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.person,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
           ),
         ),
       ],

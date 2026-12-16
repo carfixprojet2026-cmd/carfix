@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:carfix/core/constants/firebase_constants.dart';
 import 'package:carfix/core/services/push_notification_service.dart';
@@ -40,54 +41,7 @@ class GarageService extends ChangeNotifier {
 
   void _seedLocalDefaults() {
     _appointments = [];
-
-    // Oil Inventory (matches Screenshot 4)
-    _oils = [
-      const GarageOilItemModel(
-        id: 'oil_mobil1_0w40',
-        brand: 'MOBIL 1',
-        specBadge: 'Euro Spec',
-        title: 'Mobil 1 FS 0W-40 Synthetic',
-        viscosity: '0W-40',
-        approvals: 'Porsche A40, MB 229.5 Approved',
-        price: 89.0,
-        priceNote: 'incl. filter',
-        isEnabled: true,
-      ),
-      const GarageOilItemModel(
-        id: 'oil_castrol_5w30',
-        brand: 'CASTROL',
-        specBadge: 'Fluid TITANIUM',
-        title: 'Castrol EDGE 5W-30 Advanced',
-        viscosity: '5W-30',
-        approvals: 'Full Synthetic API SP',
-        price: 79.0,
-        priceNote: 'incl. filter',
-        isEnabled: true,
-      ),
-      const GarageOilItemModel(
-        id: 'oil_motul_10w40',
-        brand: 'MOTUL',
-        specBadge: 'Ester Core®',
-        title: 'Motul 300V Chrono 10W-40',
-        viscosity: '10W-40',
-        approvals: 'Motorsport Ester Track Formulation',
-        price: 110.0,
-        priceNote: 'premium',
-        isEnabled: true,
-      ),
-      const GarageOilItemModel(
-        id: 'oil_liquimoly_5w30',
-        brand: 'LIQUI MOLY',
-        specBadge: 'VAG 504.00',
-        title: 'Top Tec 4200 5W-30',
-        viscosity: '5W-30',
-        approvals: 'Longlife III German Formulation',
-        price: 95.0,
-        priceNote: 'incl. filter',
-        isEnabled: true,
-      ),
-    ];
+    _oils = [];
 
     // Diagnostic Scanners Inventory
     _scanners = [
@@ -139,7 +93,7 @@ class GarageService extends ChangeNotifier {
   }
 
   String get _activeGarageId {
-    final uid = UserSession.instance.userId;
+    final uid = UserSession.instance.userId ?? FirebaseAuth.instance.currentUser?.uid;
     return (uid != null && uid.isNotEmpty) ? uid : _defaultGarageId;
   }
 
@@ -211,11 +165,9 @@ class GarageService extends ChangeNotifier {
       }
 
       final oilsSnap = await _garageDoc.collection('oils').get();
-      if (oilsSnap.docs.isNotEmpty) {
-        _oils = oilsSnap.docs
-            .map((d) => GarageOilItemModel.fromMap(d.data(), d.id))
-            .toList();
-      }
+      _oils = oilsSnap.docs
+          .map((d) => GarageOilItemModel.fromMap(d.data(), d.id))
+          .toList();
 
       final scannersSnap = await _garageDoc.collection('scanners').get();
       if (scannersSnap.docs.isNotEmpty) {
@@ -414,6 +366,15 @@ class GarageService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> removeOil(String oilId) async {
+    _oils.removeWhere((o) => o.id == oilId);
+    notifyListeners();
+    try {
+      await _garageDoc.collection('oils').doc(oilId).delete();
+      await _syncBaseOilPriceToGarage();
+    } catch (_) {}
+  }
+
   Future<void> _syncBaseOilPriceToGarage() async {
     final enabledPrices = _oils
         .where((o) => o.isEnabled && o.price > 0)
@@ -502,6 +463,7 @@ class GarageService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('GarageService profile save note: $e');
+      rethrow;
     }
   }
 

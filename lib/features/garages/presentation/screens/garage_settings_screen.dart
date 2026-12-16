@@ -33,12 +33,7 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
     final service = GarageService.instance;
     if (!service.hasSyncedFirestore) return;
     final p = service.profile;
-    _addressCtrl.text = p.address;
-    _landmarkCtrl.text = p.landmark;
     _operatingHours = p.operatingHours;
-    _scannerRateCtrl.text = p.scannerDiagnosticRate > 0
-        ? p.scannerDiagnosticRate.toStringAsFixed(0)
-        : '';
     _activeBays = p.activeBays;
     _maxDailyCapacity = p.maxDailyCapacity;
     _seeded = true;
@@ -54,26 +49,47 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
 
   Future<void> _saveInfo() async {
     setState(() => _saving = true);
-    final rate = double.tryParse(_scannerRateCtrl.text.trim());
-    await GarageService.instance.updateWorkshopProfile(
-      address: _addressCtrl.text.trim(),
-      landmark: _landmarkCtrl.text.trim(),
-      operatingHours: _operatingHours,
-      activeBays: _activeBays,
-      maxDailyCapacity: _maxDailyCapacity,
-      scannerDiagnosticRate: rate,
-    );
-    if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppColors.surfaceContainerHigh,
-        content: Text(
-          'Workshop settings saved to Firestore.',
-          style: TextStyle(color: Colors.white),
+    try {
+      final current = GarageService.instance.profile;
+      final newAddress = _addressCtrl.text.trim();
+      final newLandmark = _landmarkCtrl.text.trim();
+      final rate = double.tryParse(_scannerRateCtrl.text.trim());
+
+      await GarageService.instance.updateWorkshopProfile(
+        address: newAddress.isNotEmpty ? newAddress : current.address,
+        landmark: newLandmark.isNotEmpty ? newLandmark : current.landmark,
+        operatingHours: _operatingHours,
+        activeBays: _activeBays,
+        maxDailyCapacity: _maxDailyCapacity,
+        scannerDiagnosticRate: rate ?? current.scannerDiagnosticRate,
+      );
+      if (!mounted) return;
+      _addressCtrl.clear();
+      _landmarkCtrl.clear();
+      _scannerRateCtrl.clear();
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.surfaceContainerHigh,
+          content: Text(
+            'Workshop settings saved.',
+            style: TextStyle(color: Colors.white),
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.error,
+          content: Text(
+            'Failed to save workshop settings: $e',
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -201,7 +217,9 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
                   label: 'FACILITY ADDRESS',
                   controller: _addressCtrl,
                   icon: Icons.location_on_outlined,
-                  hintText: 'Enter street / workshop address',
+                  hintText: profile.address.isNotEmpty
+                      ? profile.address
+                      : 'Enter street / workshop address',
                   maxLines: 2,
                 ),
                 const SizedBox(height: 12),
@@ -209,7 +227,9 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
                   label: 'SIMPLE DIRECTIONS / LANDMARK (SHOWN TO DRIVERS)',
                   controller: _landmarkCtrl,
                   icon: Icons.explore_outlined,
-                  hintText: 'e.g. Next to Uno Supermarket, behind gas station',
+                  hintText: profile.landmark.isNotEmpty
+                      ? profile.landmark
+                      : 'e.g. Next to Uno Supermarket, behind gas station',
                   maxLines: 2,
                 ),
                 const SizedBox(height: 12),
@@ -224,7 +244,9 @@ class _GarageSettingsScreenState extends State<GarageSettingsScreen> {
                     label: 'DIAGNOSTIC SCAN PRICE (DZD)',
                     controller: _scannerRateCtrl,
                     icon: Icons.payments_outlined,
-                    hintText: 'e.g. 2500',
+                    hintText: profile.scannerDiagnosticRate > 0
+                        ? '${profile.scannerDiagnosticRate.toStringAsFixed(0)} DZD'
+                        : 'e.g. 2500',
                     keyboardType: TextInputType.number,
                   ),
                 ],

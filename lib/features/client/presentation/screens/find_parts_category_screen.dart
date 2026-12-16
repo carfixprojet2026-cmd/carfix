@@ -101,17 +101,17 @@ class _FindPartsCategoryScreenState extends State<FindPartsCategoryScreen> {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
-                          'Select Part Category for Porsche 911',
-                          style: TextStyle(
+                          'Select Part Category for ${UserSession.instance.vehicleModel}',
+                          style: const TextStyle(
                             color: AppColors.onSurface,
                             fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        SizedBox(height: 2),
-                        Text(
+                        const SizedBox(height: 2),
+                        const Text(
                           'Guaranteed OEM & Performance Fitment',
                           style: TextStyle(
                             color: AppColors.textMuted,

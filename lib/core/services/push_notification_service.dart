@@ -237,6 +237,19 @@ class PushNotificationService {
       return;
     }
 
+    // Persist in-app notification record so the Notification Page displays it.
+    unawaited(
+      FirebaseFirestore.instance.collection('notifications').add({
+        'target_uid': targetUserId ?? '',
+        'target_role': targetRole ?? '',
+        'title': title,
+        'body': body,
+        'type': extraData?['type'] ?? 'general',
+        'is_read': false,
+        'created_at': FieldValue.serverTimestamp(),
+      }).then<void>((_) {}, onError: (_) {}),
+    );
+
     try {
       await http
           .post(

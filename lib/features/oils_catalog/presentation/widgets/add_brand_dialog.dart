@@ -132,7 +132,7 @@ class _AddBrandDialogState extends State<AddBrandDialog> {
         );
       }
 
-      setState(() => _statusMessage = 'Saving to Firebase...');
+      setState(() => _statusMessage = 'Saving brand...');
 
       final brandId = name.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
       final newBrand = OilBrandModel(

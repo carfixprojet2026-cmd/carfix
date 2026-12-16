@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/services/user_session.dart';
+import '../../../../core/utils/phone_launcher.dart';
 import '../../data/booking_availability_service.dart';
 import '../../data/client_sample_data.dart';
 import '../../data/models/client_models.dart';
 import '../widgets/client_app_bar.dart';
 import '../widgets/time_slot_picker_sheet.dart';
+import 'client_home_shell.dart';
 
 class OilChangeScreen extends StatefulWidget {
   final ClientGarageShop? selectedGarage;
@@ -27,7 +29,6 @@ class OilChangeScreen extends StatefulWidget {
 }
 
 class _OilChangeScreenState extends State<OilChangeScreen> {
-  final VehicleProfile _vehicle = ClientSampleData.porsche911;
   late DateTime _selectedDay;
   late String _arrivalDate;
   late String _checkInTime;
@@ -147,7 +148,7 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                     const SizedBox(height: 6),
                     _dialogRow('Total Rate', '${_garage.price.toStringAsFixed(0)} DZD (Guaranteed)'),
                     const SizedBox(height: 6),
-                    _dialogRow('Booking Ref', 'PORSCHE-OIL-7842'),
+                    _dialogRow('Booking Ref', 'CARFIX-OIL-${_selectedDay.month.toString().padLeft(2, '0')}${_selectedDay.day.toString().padLeft(2, '0')}'),
                   ],
                 ),
               ),
@@ -159,7 +160,15 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                 backgroundColor: AppColors.primaryOrange,
                 foregroundColor: Colors.white,
               ),
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                    builder: (_) => const ClientHomeShell(initialTabIndex: 0),
+                  ),
+                  (route) => false,
+                );
+              },
               child: const Text('DONE'),
             ),
           ],
@@ -215,40 +224,34 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  // Vehicle Thumbnail
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 58,
-                      height: 58,
+                  // Vehicle Photo / Icon Badge
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
                       color: AppColors.surfaceContainerHigh,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.network(
-                            _vehicle.imageUrl,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.primaryOrange.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: session.activeVehicle?.imageUrl != null &&
+                            session.activeVehicle!.imageUrl!.isNotEmpty
+                        ? Image.network(
+                            session.activeVehicle!.imageUrl!,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const Icon(
-                              Icons.directions_car,
+                              Icons.directions_car_rounded,
                               color: AppColors.primaryOrange,
                               size: 28,
                             ),
+                          )
+                        : const Icon(
+                            Icons.directions_car_rounded,
+                            color: AppColors.primaryOrange,
+                            size: 28,
                           ),
-                          Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [
-                                  AppColors.surfaceContainerLowest.withValues(alpha: 0.8),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                   const SizedBox(width: 14),
                   // Vehicle Details
@@ -424,14 +427,8 @@ class _OilChangeScreenState extends State<OilChangeScreen> {
                           padding: EdgeInsets.zero,
                           icon: const Icon(Icons.call,
                               color: AppColors.textSecondary, size: 18),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Connecting call to ${garage.phone}...'),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
+                          onPressed: () =>
+                              launchPhoneDialer(context, garage.phone),
                         ),
                       ),
                     ],
